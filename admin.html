@@ -2418,6 +2418,8 @@ code {
 .invited-by-summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .invited-by-summary th, .invited-by-summary td { padding: 9px 5px; text-align: right; border-bottom: 1px solid rgba(166,124,0,.18); }
 .invited-by-summary th:first-child, .invited-by-summary td:first-child { text-align: left; }
+.invited-by-summary tfoot th { font-weight: 700; border-top: 2px solid rgba(166,124,0,.35); }
+.invitee-grand-total { font-size: 16px; margin: 12px 0 0; }
 .invited-by-summary h3 { margin: 0 0 8px; font-size: 16px; }
 .invited-by-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .invited-by-field select { width: auto; max-width: 100%; }
@@ -2688,7 +2690,7 @@ code {
 
                 <div class="field">
                     <label for="newInvitedBy">Invited By</label>
-                    <select id="newInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select>
+                    <select id="newInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select>
                 </div>
 
                 <button
@@ -2749,7 +2751,7 @@ code {
 
                 <div class="field">
                     <label for="manualInvitedBy">Invited By</label>
-                    <select id="manualInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select>
+                    <select id="manualInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select>
                 </div>
 
                 <button
@@ -2813,7 +2815,7 @@ code {
                 </div>
 
                 <div id="invitedBySummary" class="invited-by-summary"></div>
-                <div class="field"><label for="invitedByFilter">Filter by Invited By</label><select id="invitedByFilter"><option value="">All categories</option><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select></div>
+                <div class="field"><label for="invitedByFilter">Filter by Invited By</label><select id="invitedByFilter"><option value="">All categories</option><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select></div>
                 <div
                     class="guest-list"
                     id="guestList"
@@ -4962,7 +4964,7 @@ function totalGuestCount() {
    RENDER INVITATIONS
 ========================= */
 
-const invitedByCategories = ["Manu", "Nishi", "Family", "Unassigned"];
+const invitedByCategories = ["Manu", "Nishi", "Family Nishi", "Family Manu", "Unassigned"];
 function invitationCategory(invitation) {
     return invitedByCategories.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned";
 }
@@ -4976,10 +4978,11 @@ function renderInvitedBySummary() {
         const row = responses.get(invitation.code);
         if (row?.status === "Yes") count.attending += Number.parseInt(row.guestCount, 10) || 0;
     }
+    const totals = Object.values(counts).reduce((total, c) => ({ links: total.links + c.links, invited: total.invited + c.invited, attending: total.attending + c.attending }), { links: 0, invited: 0, attending: 0 });
     for (const id of ["invitedBySummary", "overviewInvitedBySummary"]) {
         const root = document.getElementById(id);
         if (!root) continue;
-        root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Invited est.</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody></table>`;
+        root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Invited est.</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody><tfoot><tr><th scope="row">Total</th><th>${totals.links}</th><th>${totals.invited}</th><th>${totals.attending}</th></tr></tfoot></table><p class="invitee-grand-total">Total invitees (estimated): <strong>${totals.invited}</strong></p>`;
     }
 }
 async function saveInvitedBy(invitation, select) {

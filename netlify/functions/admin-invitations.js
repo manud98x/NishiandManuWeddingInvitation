@@ -216,7 +216,7 @@ async function getRegistry(
 
 
 
-const INVITED_BY_OPTIONS = ["Manu", "Nishi", "Family", "Unassigned"];
+const INVITED_BY_OPTIONS = ["Manu", "Nishi", "Family Nishi", "Family Manu", "Unassigned"];
 
 function listInvitations(
     registry
