@@ -2413,6 +2413,15 @@ code {
     }
 }
 
+
+.invited-by-summary { margin: 18px 0; }
+.invited-by-summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.invited-by-summary th, .invited-by-summary td { padding: 9px 5px; text-align: right; border-bottom: 1px solid rgba(166,124,0,.18); }
+.invited-by-summary th:first-child, .invited-by-summary td:first-child { text-align: left; }
+.invited-by-summary h3 { margin: 0 0 8px; font-size: 16px; }
+.invited-by-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.invited-by-field select { width: auto; max-width: 100%; }
+
 </style>
 </head>
 
@@ -2556,6 +2565,7 @@ code {
                     class="summary-grid"
                     id="overviewSummary"
                 ></div>
+                <div id="overviewInvitedBySummary" class="invited-by-summary"></div>
 
                 <div class="progress-line">
                     <div
@@ -2676,6 +2686,11 @@ code {
 
                 </div>
 
+                <div class="field">
+                    <label for="newInvitedBy">Invited By</label>
+                    <select id="newInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select>
+                </div>
+
                 <button
                     class="button"
                     id="generateButton"
@@ -2730,6 +2745,11 @@ code {
                         autocomplete="off"
                     >
 
+                </div>
+
+                <div class="field">
+                    <label for="manualInvitedBy">Invited By</label>
+                    <select id="manualInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select>
                 </div>
 
                 <button
@@ -2792,6 +2812,8 @@ code {
 
                 </div>
 
+                <div id="invitedBySummary" class="invited-by-summary"></div>
+                <div class="field"><label for="invitedByFilter">Filter by Invited By</label><select id="invitedByFilter"><option value="">All categories</option><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family">Family</option></select></div>
                 <div
                     class="guest-list"
                     id="guestList"
@@ -3914,6 +3936,7 @@ async function login() {
 ========================= */
 
 function renderOverview() {
+    renderInvitedBySummary();
 
     const grid =
         document
@@ -4305,7 +4328,8 @@ async function generateInvitations() {
                     body:
                         JSON.stringify(
                             {
-                                names
+                                names,
+                                invitedBy: document.getElementById("newInvitedBy").value
                             }
                         )
                 }
@@ -4625,7 +4649,8 @@ async function addManualInvitation() {
                         JSON.stringify(
                             {
                                 restoreCode,
-                                restoreName
+                                restoreName,
+                                invitedBy: document.getElementById("manualInvitedBy").value
                             }
                         )
                 }
@@ -4937,7 +4962,41 @@ function totalGuestCount() {
    RENDER INVITATIONS
 ========================= */
 
+const invitedByCategories = ["Manu", "Nishi", "Family", "Unassigned"];
+function invitationCategory(invitation) {
+    return invitedByCategories.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned";
+}
+function renderInvitedBySummary() {
+    const counts = Object.fromEntries(invitedByCategories.map(category => [category, { links: 0, invited: 0, attending: 0 }]));
+    const responses = new Map(rsvpRows.map(row => [row.code, row]));
+    for (const invitation of invitations) {
+        const count = counts[invitationCategory(invitation)];
+        count.links++;
+        count.invited += countPeopleInInvitationName(invitation.name);
+        const row = responses.get(invitation.code);
+        if (row?.status === "Yes") count.attending += Number.parseInt(row.guestCount, 10) || 0;
+    }
+    for (const id of ["invitedBySummary", "overviewInvitedBySummary"]) {
+        const root = document.getElementById(id);
+        if (!root) continue;
+        root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Invited est.</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody></table>`;
+    }
+}
+async function saveInvitedBy(invitation, select) {
+    select.disabled = true;
+    try {
+        const result = await apiRequest(INVITATION_API, { method: "POST", body: JSON.stringify({ action: "setInvitedBy", code: invitation.code, invitedBy: select.value }) });
+        invitations = result.invitations || invitations;
+        renderInvitations();
+        renderOverview();
+    } catch (error) {
+        select.value = invitationCategory(invitation);
+        alert(error.message);
+    } finally { select.disabled = false; }
+}
+
 function renderInvitations() {
+    renderInvitedBySummary();
 
     const list =
         document
@@ -4961,11 +5020,12 @@ function renderInvitations() {
             .toLocaleLowerCase();
 
 
+    const categoryFilter = document.getElementById("invitedByFilter").value;
     const filtered =
         invitations
             .filter(
                 invitation =>
-                    invitation
+                    (!categoryFilter || invitationCategory(invitation) === categoryFilter) && invitation
                         .name
                         .toLocaleLowerCase()
                         .includes(
@@ -5176,11 +5236,21 @@ function renderInvitations() {
             );
 
 
-            card.append(
-                name,
-                link,
-                actions
-            );
+            const categoryField = document.createElement("label");
+            categoryField.className = "invited-by-field";
+            categoryField.textContent = "Invited By";
+            const categorySelect = document.createElement("select");
+            categorySelect.setAttribute("aria-label", `Invited by for ${invitation.name}`);
+            for (const category of invitedByCategories) {
+                const option = document.createElement("option");
+                option.value = category;
+                option.textContent = category;
+                categorySelect.appendChild(option);
+            }
+            categorySelect.value = invitationCategory(invitation);
+            categorySelect.addEventListener("change", () => saveInvitedBy(invitation, categorySelect));
+            categoryField.appendChild(categorySelect);
+            card.append(name, link, categoryField, actions);
 
 
             list.appendChild(
@@ -10519,6 +10589,8 @@ function downloadCsvFile(
 }
 
 
+document.getElementById("invitedByFilter").addEventListener("change", renderInvitations);
+
 function downloadInvitationCsv() {
 
     if (
@@ -10539,6 +10611,7 @@ function downloadInvitationCsv() {
 
         [
             "Guest",
+            "Invited By",
             "Code",
             "Invitation Link"
         ],
@@ -10547,6 +10620,7 @@ function downloadInvitationCsv() {
             invitation => [
 
                 invitation.name,
+                invitationCategory(invitation),
 
                 invitation.code,
 

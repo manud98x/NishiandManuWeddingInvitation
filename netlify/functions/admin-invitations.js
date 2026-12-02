@@ -216,6 +216,8 @@ async function getRegistry(
 
 
 
+const INVITED_BY_OPTIONS = ["Manu", "Nishi", "Family", "Unassigned"];
+
 function listInvitations(
     registry
 ) {
@@ -236,6 +238,8 @@ function listInvitations(
 
                     name:
                         invitation.name,
+
+                    invitedBy: INVITED_BY_OPTIONS.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned",
 
                     createdAt:
                         invitation
@@ -365,6 +369,22 @@ export default async function (
 
 
 
+        const invitedBy = body.invitedBy === undefined ? "Unassigned" : body.invitedBy;
+        if (!INVITED_BY_OPTIONS.includes(invitedBy)) {
+            return jsonResponse({ error: "Invalid Invited By category." }, 400);
+        }
+
+        if (body.action === "setInvitedBy") {
+            const code = String(body.code || "").trim();
+            const registry = await getRegistry(store);
+            if (!Object.prototype.hasOwnProperty.call(registry.invitations, code)) {
+                return jsonResponse({ error: "Invitation not found." }, 404);
+            }
+            registry.invitations[code] = { ...registry.invitations[code], invitedBy };
+            await store.setJSON(REGISTRY_KEY, registry);
+            return jsonResponse({ invitations: listInvitations(registry) });
+        }
+
         /* =========================================================
            RESTORE AN EXISTING INVITATION CODE
            Used only when you need to recreate a deleted invitation
@@ -439,6 +459,7 @@ export default async function (
 
                     name:
                         restoreName,
+                    invitedBy,
 
                     createdAt:
                         new Date()
@@ -474,6 +495,7 @@ export default async function (
             );
 
         }
+
 
 
 
@@ -909,6 +931,7 @@ export default async function (
                 ] = {
 
                     name,
+                    invitedBy,
 
                     createdAt:
                         new Date()
