@@ -4708,110 +4708,6 @@ async function addManualInvitation() {
 
 
 /* =========================
-   EDIT NAME
-========================= */
-
-async function editInvitationName(
-    invitation
-) {
-
-    const newName =
-        prompt(
-            "Edit guest name. The invitation link will stay exactly the same.",
-            invitation.name
-        );
-
-
-    if (
-        newName ===
-        null
-    ) {
-
-        return;
-
-    }
-
-
-    const cleanedName =
-        newName
-            .replace(
-                /\s+/g,
-                " "
-            )
-            .trim();
-
-
-    if (
-        !cleanedName
-    ) {
-
-        alert(
-            "Guest name cannot be empty."
-        );
-
-        return;
-
-    }
-
-
-    if (
-        cleanedName ===
-        invitation.name
-    ) {
-
-        return;
-
-    }
-
-
-    try {
-
-        const result =
-            await apiRequest(
-                INVITATION_API,
-                {
-                    method:
-                        "POST",
-
-                    body:
-                        JSON.stringify(
-                            {
-                                editCode:
-                                    invitation.code,
-
-                                editName:
-                                    cleanedName
-                            }
-                        )
-                }
-            );
-
-
-        invitations =
-            result.invitations ||
-            invitations;
-
-
-        renderInvitations();
-        renderOverview();
-
-
-        await loadRsvps();
-
-    } catch (
-        error
-    ) {
-
-        alert(
-            error.message
-        );
-
-    }
-
-}
-
-
-/* =========================
    DELETE
 ========================= */
 
@@ -5183,30 +5079,6 @@ function renderInvitations() {
             );
 
 
-            const editButton =
-                document
-                    .createElement(
-                        "button"
-                    );
-
-            editButton.type =
-                "button";
-
-            editButton.className =
-                "button secondary";
-
-            editButton.textContent =
-                "Edit Name";
-
-            editButton.addEventListener(
-                "click",
-                () =>
-                    editInvitationName(
-                        invitation
-                    )
-            );
-
-
             const deleteButton =
                 document
                     .createElement(
@@ -5234,7 +5106,6 @@ function renderInvitations() {
             actions.append(
                 copyButton,
                 shareButton,
-                editButton,
                 deleteButton
             );
 
