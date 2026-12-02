@@ -375,14 +375,7 @@ export default async function (
         }
 
         if (body.action === "setInvitedBy") {
-            const code = String(body.code || "").trim();
-            const registry = await getRegistry(store);
-            if (!Object.prototype.hasOwnProperty.call(registry.invitations, code)) {
-                return jsonResponse({ error: "Invitation not found." }, 404);
-            }
-            registry.invitations[code] = { ...registry.invitations[code], invitedBy };
-            await store.setJSON(REGISTRY_KEY, registry);
-            return jsonResponse({ invitations: listInvitations(registry) });
+            return jsonResponse({ error: "Invited By is locked for existing invitations." }, 403);
         }
 
         /* =========================================================

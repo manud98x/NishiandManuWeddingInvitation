@@ -2424,6 +2424,27 @@ code {
 .invited-by-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .invited-by-field select { width: auto; max-width: 100%; }
 
+/* Keep the invitee summary independent of the wide RSVP table. */
+@media (max-width: 700px) {
+    .invited-by-summary { min-width: 0; max-width: 100%; }
+    .invited-by-summary table {
+        width: 100%; min-width: 0; max-width: 100%;
+        table-layout: fixed;
+    }
+    .invited-by-summary th, .invited-by-summary td {
+        padding: 9px 3px;
+        font-size: 12px;
+        letter-spacing: 0;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+    }
+    .invited-by-summary th:first-child,
+    .invited-by-summary td:first-child { width: 36%; }
+    .invited-by-summary thead th { font-size: 10px; text-transform: none; }
+    .invitee-grand-total { font-size: 14px; overflow-wrap: anywhere; }
+}
+
+
 </style>
 </head>
 
@@ -4985,18 +5006,6 @@ function renderInvitedBySummary() {
         root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Invited est.</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody><tfoot><tr><th scope="row">Total</th><th>${totals.links}</th><th>${totals.invited}</th><th>${totals.attending}</th></tr></tfoot></table><p class="invitee-grand-total">Total invitees (estimated): <strong>${totals.invited}</strong></p>`;
     }
 }
-async function saveInvitedBy(invitation, select) {
-    select.disabled = true;
-    try {
-        const result = await apiRequest(INVITATION_API, { method: "POST", body: JSON.stringify({ action: "setInvitedBy", code: invitation.code, invitedBy: select.value }) });
-        invitations = result.invitations || invitations;
-        renderInvitations();
-        renderOverview();
-    } catch (error) {
-        select.value = invitationCategory(invitation);
-        alert(error.message);
-    } finally { select.disabled = false; }
-}
 
 function renderInvitations() {
     renderInvitedBySummary();
@@ -5239,20 +5248,9 @@ function renderInvitations() {
             );
 
 
-            const categoryField = document.createElement("label");
+            const categoryField = document.createElement("div");
             categoryField.className = "invited-by-field";
-            categoryField.textContent = "Invited By";
-            const categorySelect = document.createElement("select");
-            categorySelect.setAttribute("aria-label", `Invited by for ${invitation.name}`);
-            for (const category of invitedByCategories) {
-                const option = document.createElement("option");
-                option.value = category;
-                option.textContent = category;
-                categorySelect.appendChild(option);
-            }
-            categorySelect.value = invitationCategory(invitation);
-            categorySelect.addEventListener("change", () => saveInvitedBy(invitation, categorySelect));
-            categoryField.appendChild(categorySelect);
+            categoryField.textContent = `Invited By: ${invitationCategory(invitation)}`;
             card.append(name, link, categoryField, actions);
 
 
