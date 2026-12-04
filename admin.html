@@ -516,6 +516,13 @@ button {
     color: #a67c00;
 }
 
+.invitation-date-heading {
+    font-size: 15px;
+    color: #a67c00;
+    margin: 12px 0 0;
+    grid-column: 1 / -1;
+}
+
 .guest-list {
     display: grid;
     gap: 12px;
@@ -2837,6 +2844,15 @@ code {
 
                 <div id="invitedBySummary" class="invited-by-summary"></div>
                 <div class="field"><label for="invitedByFilter">Filter by Invited By</label><select id="invitedByFilter"><option value="">All categories</option><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select></div>
+                <div class="field">
+                    <label for="invitationSort">Sort / Group Invitations</label>
+                    <select id="invitationSort">
+                        <option value="newest" selected>Newest first</option>
+                        <option value="date">Group by date (newest first)</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="name">Guest name (A–Z)</option>
+                    </select>
+                </div>
                 <div
                     class="guest-list"
                     id="guestList"
@@ -4364,6 +4380,11 @@ async function generateInvitations() {
             invitations;
 
 
+        if (Number(result.createdCount) > 0) {
+            document.getElementById("invitationSort").value = "newest";
+            document.getElementById("invitedByFilter").value = "";
+            document.getElementById("searchGuests").value = "";
+        }
         renderInvitations();
         renderOverview();
 
@@ -5007,6 +5028,19 @@ function renderInvitedBySummary() {
     }
 }
 
+function invitationCreatedTime(invitation) {
+    const time = Date.parse(invitation.createdAt || "");
+    return Number.isFinite(time) ? time : null;
+}
+
+function invitationDateGroup(invitation) {
+    const time = invitationCreatedTime(invitation);
+    if (time === null) return "Creation date unknown";
+    return new Date(time).toLocaleDateString("en-AU", {
+        day: "numeric", month: "long", year: "numeric"
+    });
+}
+
 function renderInvitations() {
     renderInvitedBySummary();
 
@@ -5045,6 +5079,18 @@ function renderInvitations() {
                         )
             );
 
+
+    const sortMode = document.getElementById("invitationSort").value;
+    filtered.sort((a, b) => {
+        const byName = a.name.localeCompare(b.name);
+        if (sortMode === "name") return byName;
+        const aTime = invitationCreatedTime(a);
+        const bTime = invitationCreatedTime(b);
+        if (aTime === null && bTime === null) return byName;
+        if (aTime === null) return 1;
+        if (bTime === null) return -1;
+        return (sortMode === "oldest" ? aTime - bTime : bTime - aTime) || byName;
+    });
 
     const totalGuests =
         totalGuestCount();
@@ -5088,8 +5134,19 @@ function renderInvitations() {
     }
 
 
+    let previousDateGroup = null;
     filtered.forEach(
         invitation => {
+            if (sortMode === "date") {
+                const group = invitationDateGroup(invitation);
+                if (group !== previousDateGroup) {
+                    const heading = document.createElement("h3");
+                    heading.className = "invitation-date-heading";
+                    heading.textContent = group;
+                    list.appendChild(heading);
+                    previousDateGroup = group;
+                }
+            }
 
             const card =
                 document
@@ -10591,6 +10648,7 @@ function downloadCsvFile(
 
 
 document.getElementById("invitedByFilter").addEventListener("change", renderInvitations);
+document.getElementById("invitationSort").addEventListener("change", renderInvitations);
 
 function downloadInvitationCsv() {
 
