@@ -2476,6 +2476,22 @@ code {
     color: #a67c00;
 }
 
+
+/* RSVP filters and responsive response chart */
+.rsvp-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+.rsvp-toolbar input, .rsvp-toolbar select { min-width: 0; width:100%; }
+.rsvp-response-chart { margin: 0 0 20px; padding: 18px; border: 1px solid #e6dcd0; border-radius: 12px; }
+.rsvp-chart-heading h3 { margin:0 0 5px; font-size:18px; }
+.rsvp-chart-heading p { margin:0 0 16px; font-size:12px; color:#77685a; }
+.rsvp-chart-body { display:flex; align-items:center; justify-content:center; gap:28px; flex-wrap:wrap; }
+.rsvp-pie { width:168px; height:168px; flex:0 0 168px; border-radius:50%; }
+.rsvp-chart-legend { flex:1; min-width: min(220px, 100%); max-width:420px; }
+.rsvp-chart-item { display:grid; grid-template-columns:12px minmax(0,1fr) auto; align-items:center; gap:8px; padding:8px 0; font-size:13px; }
+.rsvp-chart-dot { width:10px; height:10px; border-radius:50%; }
+.rsvp-chart-item small { font-weight:normal; }
+.rsvp-chart-total { padding-top:10px; border-top:1px solid #e6dcd0; font-size:13px; }
+@media (max-width: 800px) { .rsvp-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); } .rsvp-toolbar input { grid-column:1 / -1; } }
+@media (max-width: 480px) { .rsvp-toolbar { grid-template-columns: 1fr; } .rsvp-response-chart { padding:14px; } .rsvp-chart-body { gap:16px; } .rsvp-chart-legend { flex-basis:100%; } .rsvp-pie { width:144px; height:144px; flex-basis:144px; } }
 </style>
 </head>
 
@@ -3072,6 +3088,17 @@ code {
 
                     </select>
 
+                    <select id="rsvpCategoryFilter" aria-label="Filter RSVPs by invited by">
+                        <option value="all">All Categories</option>
+                        <option>Manu</option><option>Nishi</option>
+                        <option>Family Nishi</option><option>Family Manu</option>
+                        <option>Unassigned</option>
+                    </select>
+                    <select id="rsvpSort" aria-label="Sort RSVPs">
+                        <option value="latest">Latest response first</option>
+                        <option value="oldest">Oldest response first</option>
+                        <option value="name">Guest name (A–Z)</option>
+                    </select>
                     <button
                         class="button secondary"
                         id="refreshRsvpButton"
@@ -3082,6 +3109,7 @@ code {
 
                 </div>
 
+                <div class="rsvp-response-chart" id="rsvpResponseChart" aria-live="polite"></div>
                 <div class="table-wrap rsvp-table-wrap">
 
                     <table>
@@ -3788,6 +3816,7 @@ async function loadInvitations() {
 
     renderInvitations();
     renderRsvpManagerOptions();
+    renderRsvpRows();
 
 }
 
@@ -4077,7 +4106,7 @@ function renderOverview() {
 
         [
             totalGuestCount(),
-            "Invited Estimate"
+            "Estimated Attendance"
         ],
 
         [
@@ -5015,21 +5044,25 @@ function countPeopleInInvitationName(
 }
 
 
+function estimatedInvitationPeople(invitation, row) {
+    if (row?.status === "No") return 0;
+    if (row?.status === "Yes") {
+        const count = Number.parseInt(row.guestCount, 10);
+        if (Number.isFinite(count) && count > 0) return count;
+    }
+    return countPeopleInInvitationName(invitation.name);
+}
+
 function totalGuestCount() {
+    const responses = new Map(rsvpRows.map(row => [row.code, row]));
+    return invitations.reduce((total, invitation) =>
+        total + estimatedInvitationPeople(invitation, responses.get(invitation.code)), 0);
+}
 
-    return invitations
-        .reduce(
-            (
-                total,
-                invitation
-            ) =>
-                total +
-                countPeopleInInvitationName(
-                    invitation.name
-                ),
-            0
-        );
-
+function updateInvitationGuestCounter() {
+    const count = document.getElementById("guestCount");
+    const total = totalGuestCount();
+    if (count) count.textContent = `${total} Estimated Guest${total === 1 ? "" : "s"}`;
 }
 
 
@@ -5042,20 +5075,21 @@ function invitationCategory(invitation) {
     return invitedByCategories.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned";
 }
 function renderInvitedBySummary() {
+    updateInvitationGuestCounter();
     const counts = Object.fromEntries(invitedByCategories.map(category => [category, { links: 0, invited: 0, attending: 0 }]));
     const responses = new Map(rsvpRows.map(row => [row.code, row]));
     for (const invitation of invitations) {
         const count = counts[invitationCategory(invitation)];
         count.links++;
-        count.invited += countPeopleInInvitationName(invitation.name);
         const row = responses.get(invitation.code);
+        count.invited += estimatedInvitationPeople(invitation, row);
         if (row?.status === "Yes") count.attending += Number.parseInt(row.guestCount, 10) || 0;
     }
     const totals = Object.values(counts).reduce((total, c) => ({ links: total.links + c.links, invited: total.invited + c.invited, attending: total.attending + c.attending }), { links: 0, invited: 0, attending: 0 });
     for (const id of ["invitedBySummary", "overviewInvitedBySummary"]) {
         const root = document.getElementById(id);
         if (!root) continue;
-        root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Invited est.</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody><tfoot><tr><th scope="row">Total</th><th>${totals.links}</th><th>${totals.invited}</th><th>${totals.attending}</th></tr></tfoot></table><p class="invitee-grand-total">Total invitees (estimated): <strong>${totals.invited}</strong></p>`;
+        root.innerHTML = `<h3>Invited By</h3><table><thead><tr><th>Category</th><th>Links</th><th>Est. attendance</th><th>Attending</th></tr></thead><tbody>${invitedByCategories.map(category => { const c = counts[category]; return `<tr><td>${category}</td><td>${c.links}</td><td>${c.invited}</td><td>${c.attending}</td></tr>`; }).join("")}</tbody><tfoot><tr><th scope="row">Total</th><th>${totals.links}</th><th>${totals.invited}</th><th>${totals.attending}</th></tr></tfoot></table><p class="invitee-grand-total">Total estimated attendance: <strong>${totals.invited}</strong></p>`;
     }
 }
 
@@ -5128,7 +5162,7 @@ function renderInvitations() {
 
 
     count.textContent =
-        `${totalGuests} Guest${totalGuests === 1 ? "" : "s"}`;
+        `${totalGuests} Estimated Guest${totalGuests === 1 ? "" : "s"}`;
 
 
     list.innerHTML =
@@ -6042,68 +6076,44 @@ function rsvpStatusBadge(
 }
 
 
-function filteredRsvpRows() {
+function filteredRsvpRows(includeStatus = true) {
+    const search = document.getElementById("rsvpSearch").value.trim().toLocaleLowerCase();
+    const status = document.getElementById("rsvpStatusFilter").value;
+    const category = document.getElementById("rsvpCategoryFilter").value;
+    const sort = document.getElementById("rsvpSort").value;
+    const registry = new Map(invitations.map(invitation => [invitation.code, invitation]));
+    return rsvpRows.filter(row => {
+        if (includeStatus && status !== "all" && row.status !== status) return false;
+        if (category !== "all" && invitationCategory(registry.get(row.code) || {}) !== category) return false;
+        return !search || String(row.name || "").toLocaleLowerCase().includes(search) ||
+            String(row.message || "").toLocaleLowerCase().includes(search);
+    }).sort((a, b) => {
+        const nameOrder = String(a.name || "").localeCompare(String(b.name || ""));
+        if (sort === "name") return nameOrder;
+        const at = Date.parse(a.updatedAt || a.submittedAt || "");
+        const bt = Date.parse(b.updatedAt || b.submittedAt || "");
+        if (!Number.isFinite(at)) return Number.isFinite(bt) ? 1 : nameOrder;
+        if (!Number.isFinite(bt)) return -1;
+        return (sort === "oldest" ? at - bt : bt - at) || nameOrder;
+    });
+}
 
-    const search =
-        document
-            .getElementById(
-                "rsvpSearch"
-            )
-            .value
-            .trim()
-            .toLocaleLowerCase();
-
-    const status =
-        document
-            .getElementById(
-                "rsvpStatusFilter"
-            )
-            .value;
-
-
-    return rsvpRows
-        .filter(
-            row => {
-
-                if (
-                    status !== "all" &&
-                    row.status !== status
-                ) {
-
-                    return false;
-
-                }
-
-
-                if (
-                    !search
-                ) {
-
-                    return true;
-
-                }
-
-
-                return (
-                    row.name
-                        .toLocaleLowerCase()
-                        .includes(
-                            search
-                        ) ||
-
-                    (
-                        row.message ||
-                        ""
-                    )
-                        .toLocaleLowerCase()
-                        .includes(
-                            search
-                        )
-                );
-
-            }
-        );
-
+function renderRsvpResponseChart() {
+    const root = document.getElementById("rsvpResponseChart");
+    const rows = filteredRsvpRows(false);
+    const parts = [
+        {label:"Attending", color:"#55734b", count:rows.filter(r=>r.status==="Yes").length},
+        {label:"Declined", color:"#a95b4c", count:rows.filter(r=>r.status==="No").length},
+        {label:"Awaiting response", color:"#c7a352", count:rows.filter(r=>r.status!=="Yes" && r.status!=="No").length}
+    ];
+    const total = rows.length;
+    let end = 0;
+    const stops = parts.filter(p=>p.count>0).map(p=>{
+        const start = end; end += p.count / total * 360;
+        return `${p.color} ${start}deg ${end}deg`;
+    });
+    const gradient = total ? `conic-gradient(${stops.join(",")})` : "#e9e3db";
+    root.innerHTML = `<div class="rsvp-chart-heading"><h3>RSVP breakdown</h3><p>Invitation responses · follows category and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">Total invitations: <strong>${total}</strong></div></div></div>`;
 }
 
 
@@ -6184,6 +6194,7 @@ function createRsvpActionButton(
 
 
 function renderRsvpRows() {
+    renderRsvpResponseChart();
 
     const tbody =
         document
@@ -6286,10 +6297,10 @@ function renderRsvpRows() {
                 row.code;
 
 
-            guestCell.append(
-                guestName,
-                code
-            );
+            const guestCategory = document.createElement("div");
+            guestCategory.className = "muted";
+            guestCategory.textContent = "Invited By: " + invitationCategory(invitations.find(i=>i.code===row.code) || {});
+            guestCell.append(guestName, code, guestCategory);
 
 
             const statusCell =
@@ -6476,10 +6487,10 @@ function renderRsvpRows() {
                 row.code;
 
 
-            identity.append(
-                mobileName,
-                mobileCode
-            );
+            const mobileCategory = document.createElement("div");
+            mobileCategory.className = "rsvp-mobile-code";
+            mobileCategory.textContent = "Invited By: " + invitationCategory(invitations.find(i=>i.code===row.code) || {});
+            identity.append(mobileName, mobileCode, mobileCategory);
 
 
             head.append(
@@ -11104,6 +11115,9 @@ document
         renderRsvpRows
     );
 
+
+document.getElementById("rsvpCategoryFilter").addEventListener("change", renderRsvpRows);
+document.getElementById("rsvpSort").addEventListener("change", renderRsvpRows);
 
 window.addEventListener(
     "resize",
