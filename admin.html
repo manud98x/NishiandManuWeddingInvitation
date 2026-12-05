@@ -2452,6 +2452,30 @@ code {
 }
 
 
+
+/* Quick invitation titles */
+.invitation-title-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.invitation-title-buttons button {
+    flex: 0 1 auto;
+    border: 1px solid #ddcda9;
+    border-radius: 5px;
+    background: #fffdf9;
+    color: #806c58;
+    padding: 10px 12px;
+    font-size: 14px;
+    cursor: pointer;
+}
+.invitation-title-buttons button:hover,
+.invitation-title-buttons button:focus-visible {
+    border-color: #a67c00;
+    color: #a67c00;
+}
+
 </style>
 </head>
 
@@ -2708,6 +2732,13 @@ code {
                     <label for="guestNames">
                         Guest Names
                     </label>
+
+                    <div class="invitation-title-buttons" id="invitationTitleButtons" role="group" aria-label="Quick guest titles">
+                        <button type="button" data-title="Mr.">Mr.</button>
+                        <button type="button" data-title="Mrs.">Mrs.</button>
+                        <button type="button" data-title="Mr. &amp; Mrs.">Mr. &amp; Mrs.</button>
+                        <button type="button" data-title="family">Mr. &amp; Family</button>
+                    </div>
 
                     <textarea
                         id="guestNames"
@@ -11335,6 +11366,31 @@ window.addEventListener(
 
     }
 );
+
+
+// Apply the chosen title to the current guest line only.
+function applyInvitationTitle(value, cursor, title) {
+    const start = cursor === 0 ? 0 : value.lastIndexOf("\n", cursor - 1) + 1;
+    const next = value.indexOf("\n", cursor);
+    const end = next < 0 ? value.length : next;
+    const name = value.slice(start, end).trim()
+        .replace(/^(?:Mr\.\s*&\s*Mrs\.|Mrs\.|Mr\.)\s*/i, "")
+        .replace(/\s*&\s*Family\s*$/i, "").trim();
+    const prefix = title === "family" ? "Mr." : title;
+    const beforeSuffix = prefix + " " + name;
+    const line = beforeSuffix + (title === "family" ? " & Family" : "");
+    return { value: value.slice(0, start) + line + value.slice(end), cursor: start + beforeSuffix.length };
+}
+const quickGuestNames = document.getElementById("guestNames");
+document.getElementById("invitationTitleButtons").addEventListener("click", event => {
+    const button = event.target.closest("button[data-title]");
+    if (!button) return;
+    const result = applyInvitationTitle(quickGuestNames.value, quickGuestNames.selectionStart, button.dataset.title);
+    quickGuestNames.value = result.value;
+    quickGuestNames.focus();
+    quickGuestNames.setSelectionRange(result.cursor, result.cursor);
+    quickGuestNames.dispatchEvent(new Event("input", { bubbles: true }));
+});
 
 </script>
 
