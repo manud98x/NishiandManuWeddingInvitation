@@ -3070,6 +3070,13 @@ code {
                     <button class="button secondary" id="downloadRsvpCsvButton" type="button">Download RSVP CSV</button>
                 </div>
 
+                <div class="field">
+                    <label for="rsvpChartMetric">Chart view</label>
+                    <select id="rsvpChartMetric">
+                        <option value="estimated" selected>Estimated attendance (people)</option>
+                        <option value="links">Invitation counts (links)</option>
+                    </select>
+                </div>
                 <div class="rsvp-response-chart" id="rsvpResponseChart" aria-live="polite"></div>
                 <div class="rsvp-response-chart" id="rsvpCategoryChart" aria-live="polite"></div>
                 <div class="field">
@@ -6093,6 +6100,15 @@ function filteredRsvpRows(includeStatus = true) {
     });
 }
 
+function rsvpChartUsesEstimate() {
+    return document.getElementById("rsvpChartMetric").value === "estimated";
+}
+
+function rsvpChartWeight(row, registry) {
+    if (!rsvpChartUsesEstimate()) return 1;
+    return estimatedInvitationPeople(registry.get(row.code) || {name: row.name}, row);
+}
+
 function renderRsvpCategoryChart() {
     const root = document.getElementById("rsvpCategoryChart");
     if (!root) return;
@@ -6100,9 +6116,9 @@ function renderRsvpCategoryChart() {
     const registry = new Map(invitations.map(invitation => [invitation.code, invitation]));
     const colors = ["#a67c00", "#55734b", "#a95b4c", "#7c8aab", "#b8ada0"];
     const counts = Object.fromEntries(invitedByCategories.map(category => [category, 0]));
-    for (const row of rows) counts[invitationCategory(registry.get(row.code) || {})]++;
+    for (const row of rows) counts[invitationCategory(registry.get(row.code) || {})] += rsvpChartWeight(row, registry);
     const parts = invitedByCategories.map((label, i) => ({label, color: colors[i], count: counts[label]}));
-    const total = rows.length;
+    const total = parts.reduce((sum, p) => sum + p.count, 0);
     let end = 0;
     const stops = parts.filter(p => p.count > 0).map(p => {
         const start = end; end += p.count / total * 360;
@@ -6111,25 +6127,27 @@ function renderRsvpCategoryChart() {
     const gradient = total ? `conic-gradient(${stops.join(",")})` : "#e9e3db";
     const statusFilter = document.getElementById("rsvpStatusFilter");
     const statusLabel = statusFilter.options[statusFilter.selectedIndex]?.text || "All responses";
-    root.innerHTML = `<div class="rsvp-chart-heading"><h3>Invited By breakdown</h3><p>Invitation counts · follows category, RSVP status and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">${statusLabel}: <strong>${total}</strong> invitations</div></div></div>`;
+    root.innerHTML = `<div class="rsvp-chart-heading"><h3>Invited By breakdown</h3><p>${rsvpChartUsesEstimate() ? "Estimated attendance (people)" : "Invitation counts (links)"} · follows category, RSVP status and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">${statusLabel}: <strong>${total}</strong> ${rsvpChartUsesEstimate() ? "estimated guests" : "invitations"}</div></div></div>`;
 }
 
 function renderRsvpResponseChart() {
     const root = document.getElementById("rsvpResponseChart");
     const rows = filteredRsvpRows(false);
+    const registry = new Map(invitations.map(invitation => [invitation.code, invitation]));
+    const weight = predicate => rows.filter(predicate).reduce((sum, row) => sum + rsvpChartWeight(row, registry), 0);
     const parts = [
-        {label:"Attending", color:"#55734b", count:rows.filter(r=>r.status==="Yes").length},
-        {label:"Declined", color:"#a95b4c", count:rows.filter(r=>r.status==="No").length},
-        {label:"Awaiting response", color:"#c7a352", count:rows.filter(r=>r.status!=="Yes" && r.status!=="No").length}
+        {label:"Attending", color:"#55734b", count:weight(r=>r.status==="Yes")},
+        {label:"Declined", color:"#a95b4c", count:weight(r=>r.status==="No")},
+        {label:"Awaiting response", color:"#c7a352", count:weight(r=>r.status!=="Yes" && r.status!=="No")}
     ];
-    const total = rows.length;
+    const total = parts.reduce((sum, p) => sum + p.count, 0);
     let end = 0;
     const stops = parts.filter(p=>p.count>0).map(p=>{
         const start = end; end += p.count / total * 360;
         return `${p.color} ${start}deg ${end}deg`;
     });
     const gradient = total ? `conic-gradient(${stops.join(",")})` : "#e9e3db";
-    root.innerHTML = `<div class="rsvp-chart-heading"><h3>RSVP breakdown</h3><p>Invitation responses · follows category and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">Total invitations: <strong>${total}</strong></div></div></div>`;
+    root.innerHTML = `<div class="rsvp-chart-heading"><h3>RSVP breakdown</h3><p>${rsvpChartUsesEstimate() ? "Confirmed + pending estimated guests; declined = 0" : "Invitation responses (links)"} · follows category and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">${rsvpChartUsesEstimate() ? "Total estimated attendance" : "Total invitations"}: <strong>${total}</strong></div></div></div>`;
 }
 
 
@@ -11137,6 +11155,10 @@ document
 
 
 document.getElementById("rsvpCategoryFilter").addEventListener("change", renderRsvpRows);
+document.getElementById("rsvpChartMetric").addEventListener("change", () => {
+    renderRsvpResponseChart();
+    renderRsvpCategoryChart();
+});
 document.getElementById("rsvpSort").addEventListener("change", renderRsvpRows);
 
 window.addEventListener(
