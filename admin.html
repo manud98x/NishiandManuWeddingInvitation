@@ -2478,11 +2478,13 @@ code {
 
 
 /* RSVP filters and responsive response chart */
-.rsvp-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
-.rsvp-toolbar input, .rsvp-toolbar select { min-width: 0; width:100%; }
-.rsvp-response-chart { margin: 0 0 20px; padding: 18px; border: 1px solid #e6dcd0; border-radius: 12px; }
-.rsvp-chart-heading h3 { margin:0 0 5px; font-size:18px; }
-.rsvp-chart-heading p { margin:0 0 16px; font-size:12px; color:#77685a; }
+#tab-rsvps .rsvp-mobile-card { padding:16px; border-radius:7px; background:rgba(255,253,249,.92); box-shadow:none; }
+#tab-rsvps .rsvp-mobile-name { font-size:22px; }
+#tab-rsvps .rsvp-mobile-code { font-family:"Playfair Display",serif; color:#8b7766; line-height:1.45; }
+
+.rsvp-response-chart { margin: 18px 0; padding: 16px; border: 1px solid rgba(198,162,82,.25); border-radius: 7px; background: rgba(255,253,249,.92); }
+.rsvp-chart-heading h3 { margin:0 0 8px; font-size:16px; }
+.rsvp-chart-heading p { margin:0 0 16px; font-size:14px; color:#806d5a; }
 .rsvp-chart-body { display:flex; align-items:center; justify-content:center; gap:28px; flex-wrap:wrap; }
 .rsvp-pie { width:168px; height:168px; flex:0 0 168px; border-radius:50%; }
 .rsvp-chart-legend { flex:1; min-width: min(220px, 100%); max-width:420px; }
@@ -2490,8 +2492,7 @@ code {
 .rsvp-chart-dot { width:10px; height:10px; border-radius:50%; }
 .rsvp-chart-item small { font-weight:normal; }
 .rsvp-chart-total { padding-top:10px; border-top:1px solid #e6dcd0; font-size:13px; }
-@media (max-width: 800px) { .rsvp-toolbar { grid-template-columns: repeat(2,minmax(0,1fr)); } .rsvp-toolbar input { grid-column:1 / -1; } }
-@media (max-width: 480px) { .rsvp-toolbar { grid-template-columns: 1fr; } .rsvp-response-chart { padding:14px; } .rsvp-chart-body { gap:16px; } .rsvp-chart-legend { flex-basis:100%; } .rsvp-pie { width:144px; height:144px; flex-basis:144px; } }
+@media (max-width: 480px) { .rsvp-response-chart { padding:14px; } .rsvp-chart-body { gap:16px; } .rsvp-chart-legend { flex-basis:100%; } .rsvp-pie { width:144px; height:144px; flex-basis:144px; } }
 </style>
 </head>
 
@@ -3058,14 +3059,30 @@ code {
                     Guest Responses
                 </h2>
 
-                <div class="rsvp-toolbar">
+                <div class="toolbar">
+                    <input class="search" type="search" id="rsvpSearch"
+                        placeholder="Search guest name or message..." aria-label="Search guest name or message">
+                    <div class="counter" id="rsvpFilteredCount" aria-live="polite">0 Invitations</div>
+                </div>
 
-                    <input
-                        type="search"
-                        id="rsvpSearch"
-                        placeholder="Search guest name or message..."
-                    >
+                <div class="button-row">
+                    <button class="button secondary" id="refreshRsvpButton" type="button">Refresh</button>
+                    <button class="button secondary" id="downloadRsvpCsvButton" type="button">Download RSVP CSV</button>
+                </div>
 
+                <div class="rsvp-response-chart" id="rsvpResponseChart" aria-live="polite"></div>
+                <div class="rsvp-response-chart" id="rsvpCategoryChart" aria-live="polite"></div>
+                <div class="field">
+                    <label for="rsvpCategoryFilter">Filter by Invited By</label>
+                    <select id="rsvpCategoryFilter" aria-label="Filter RSVPs by invited by">
+                        <option value="all">All Categories</option>
+                        <option>Manu</option><option>Nishi</option>
+                        <option>Family Nishi</option><option>Family Manu</option>
+                        <option>Unassigned</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="rsvpStatusFilter">Filter by RSVP Status</label>
                     <select
                         id="rsvpStatusFilter"
                     >
@@ -3087,29 +3104,15 @@ code {
                         </option>
 
                     </select>
-
-                    <select id="rsvpCategoryFilter" aria-label="Filter RSVPs by invited by">
-                        <option value="all">All Categories</option>
-                        <option>Manu</option><option>Nishi</option>
-                        <option>Family Nishi</option><option>Family Manu</option>
-                        <option>Unassigned</option>
-                    </select>
+                </div>
+                <div class="field">
+                    <label for="rsvpSort">Sort Responses</label>
                     <select id="rsvpSort" aria-label="Sort RSVPs">
                         <option value="latest">Latest response first</option>
                         <option value="oldest">Oldest response first</option>
                         <option value="name">Guest name (A–Z)</option>
                     </select>
-                    <button
-                        class="button secondary"
-                        id="refreshRsvpButton"
-                        type="button"
-                    >
-                        Refresh
-                    </button>
-
                 </div>
-
-                <div class="rsvp-response-chart" id="rsvpResponseChart" aria-live="polite"></div>
                 <div class="table-wrap rsvp-table-wrap">
 
                     <table>
@@ -3151,14 +3154,6 @@ code {
                     class="button-row"
                     style="margin-top: 16px;"
                 >
-
-                    <button
-                        class="button secondary"
-                        id="downloadRsvpCsvButton"
-                        type="button"
-                    >
-                        Download RSVP CSV
-                    </button>
 
                     <button
                         class="button secondary"
@@ -6098,6 +6093,27 @@ function filteredRsvpRows(includeStatus = true) {
     });
 }
 
+function renderRsvpCategoryChart() {
+    const root = document.getElementById("rsvpCategoryChart");
+    if (!root) return;
+    const rows = filteredRsvpRows(true);
+    const registry = new Map(invitations.map(invitation => [invitation.code, invitation]));
+    const colors = ["#a67c00", "#55734b", "#a95b4c", "#7c8aab", "#b8ada0"];
+    const counts = Object.fromEntries(invitedByCategories.map(category => [category, 0]));
+    for (const row of rows) counts[invitationCategory(registry.get(row.code) || {})]++;
+    const parts = invitedByCategories.map((label, i) => ({label, color: colors[i], count: counts[label]}));
+    const total = rows.length;
+    let end = 0;
+    const stops = parts.filter(p => p.count > 0).map(p => {
+        const start = end; end += p.count / total * 360;
+        return `${p.color} ${start}deg ${end}deg`;
+    });
+    const gradient = total ? `conic-gradient(${stops.join(",")})` : "#e9e3db";
+    const statusFilter = document.getElementById("rsvpStatusFilter");
+    const statusLabel = statusFilter.options[statusFilter.selectedIndex]?.text || "All responses";
+    root.innerHTML = `<div class="rsvp-chart-heading"><h3>Invited By breakdown</h3><p>Invitation counts · follows category, RSVP status and search filters</p></div><div class="rsvp-chart-body"><div class="rsvp-pie" role="img" aria-label="${parts.map(p=>p.label+": "+p.count).join(", ")}" style="background:${gradient}"></div><div class="rsvp-chart-legend">${parts.map(p=>`<div class="rsvp-chart-item"><span class="rsvp-chart-dot" style="background:${p.color}"></span><span>${p.label}</span><strong>${p.count} <small>(${total ? (100*p.count/total).toFixed(1) : "0"}%)</small></strong></div>`).join("")}<div class="rsvp-chart-total">${statusLabel}: <strong>${total}</strong> invitations</div></div></div>`;
+}
+
 function renderRsvpResponseChart() {
     const root = document.getElementById("rsvpResponseChart");
     const rows = filteredRsvpRows(false);
@@ -6195,6 +6211,7 @@ function createRsvpActionButton(
 
 function renderRsvpRows() {
     renderRsvpResponseChart();
+    renderRsvpCategoryChart();
 
     const tbody =
         document
@@ -6216,6 +6233,9 @@ function renderRsvpRows() {
 
     const rows =
         filteredRsvpRows();
+
+    document.getElementById("rsvpFilteredCount").textContent =
+        `${rows.length} ${rows.length === 1 ? "Invitation" : "Invitations"}`;
 
 
     tbody.innerHTML =
