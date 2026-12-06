@@ -2496,6 +2496,7 @@ code {
 
 /* Budget tab: scoped to preserve existing admin layouts. */
 #tab-budget .budget-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+#tab-budget .budget-remaining-row {grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:inherit;min-width:0;}
 #tab-budget .budget-grid .summary-card {min-width:0;overflow-wrap:anywhere;}
 #tab-budget .budget-grid strong {display:block;font-size:clamp(19px,3vw,29px);color:#a67c00;font-variant-numeric:tabular-nums;}
 #tab-budget .budget-expense {border:1px solid #ddcda9;background:#fffdf9;border-radius:6px;padding:14px;margin:10px 0;overflow-wrap:anywhere;}
@@ -2521,6 +2522,43 @@ code {
 #tab-budget .budget-table .budget-muted {font-size:12px;}
 #tab-budget .budget-table .budget-overpaid {color:#8b4c29;}
 @media(max-width:600px){#tab-budget .budget-table th,#tab-budget .budget-table td{padding:8px;font-size:12px;}#tab-budget .budget-table {min-width:560px;} }
+
+
+/* Financial dashboard — Budget tab only */
+#tab-budget {font-family: system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b43;}
+#tab-budget .panel {background:#f8fafc;border:1px solid #dce4ed;border-radius:12px;box-shadow:0 4px 16px #172b4309;padding:24px;min-width:0;}
+#tab-budget .panel-title {font-family:inherit;text-align:left;text-transform:none;letter-spacing:-.02em;font-size:21px;font-weight:700;color:#172b43;margin-bottom:8px;}
+#tab-budget .panel-copy {font-family:inherit;text-align:left;max-width:none;font-size:14px;color:#64748b;margin:0 0 20px;line-height:1.6;}
+#tab-budget .budget-grid {gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));}
+#tab-budget .budget-grid .summary-card {display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:6px;border:1px solid #dce4ed;border-radius:10px;background:white;padding:16px;box-shadow:0 2px 5px #172b4308;}
+#tab-budget .budget-grid .summary-label {order:-1;margin:0;color:#64748b;font-size:12px;font-weight:650;}
+#tab-budget .budget-grid strong {font-family:inherit;font-weight:750;font-size:clamp(16px,2.5vw,27px);letter-spacing:-.035em;color:#172b43;line-height:1.2;overflow-wrap:anywhere;}
+#tab-budget .budget-grid .budget-muted {font-size:12px;color:#64748b;}
+#tab-budget .budget-grid .budget-paid strong {color:#087f65;}
+#tab-budget .budget-grid .budget-overall {grid-column:1/-1;background:#172b43;border-color:#172b43;padding:20px;}
+#tab-budget .budget-grid .budget-overall strong {color:#fff;font-size:clamp(23px,3.5vw,36px);}
+#tab-budget .budget-grid .budget-overall .summary-label,#tab-budget .budget-grid .budget-overall .budget-muted {color:#cbd8e7;}
+#tab-budget .budget-remaining-row {gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));}
+#tab-budget .budget-remaining-row .summary-card {background:#fff7ed;border-color:#fed7aa;border-top:3px solid #d97706;}
+#tab-budget .budget-remaining-row strong {color:#9a4610;}
+#tab-budget .budget-progress {height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;width:100%;margin-top:5px;}
+#tab-budget .budget-progress span {display:block;height:100%;background:#0d9488;border-radius:99px;}
+#tab-budget .budget-warning {font-family:inherit;color:#755018;background:#fffbeb;border:1px solid #f2dfad;padding:10px 12px;border-radius:7px;font-size:12px;}
+#tab-budget .budget-muted {color:#64748b;font-family:inherit;font-size:13px;}
+#tab-budget .field label {font-family:inherit;text-transform:none;letter-spacing:0;font-size:13px;color:#334155;font-weight:600;}
+#tab-budget .field input,#tab-budget .field select {font-family:inherit;font-size:14px;border-color:#cbd5e1;background:#fff;color:#172b43;border-radius:7px;padding:11px 12px;}
+#tab-budget .field input:focus,#tab-budget .field select:focus {border-color:#2563eb;box-shadow:0 0 0 3px #2563eb18;}
+#tab-budget .button {font-family:inherit;font-size:13px;letter-spacing:0;text-transform:none;border-radius:7px;background:#214567;color:white;border:1px solid #214567;}
+#tab-budget .button.secondary {background:#fff;color:#214567;border-color:#cbd5e1;}
+#tab-budget .button.danger {background:#fff;color:#b42318;border-color:#f0c5c1;}
+#tab-budget .budget-table-wrap {border-color:#dce4ed;border-radius:9px;background:white;}
+#tab-budget .budget-table {background:#fff;color:#172b43;font-family:inherit;}
+#tab-budget .budget-table th {background:#e9eff6;color:#334155;font-weight:700;}
+#tab-budget .budget-table td {border-color:#e2e8f0;}
+#tab-budget .budget-table .budget-group-start td,#tab-budget .budget-table .budget-group-start th {border-top-color:#cbd5e1;}
+#tab-budget .budget-table .budget-total-row {background:#edf3f9;font-weight:700;}
+#tab-budget .budget-table .budget-overpaid {color:#087f65;}
+@media(max-width:600px){#tab-budget .panel{padding:14px 10px;}#tab-budget .budget-grid,#tab-budget .budget-remaining-row{gap:8px;}#tab-budget .budget-grid .summary-card{padding:12px 8px;}#tab-budget .budget-grid .summary-label{font-size:11px;}#tab-budget .budget-grid strong{font-size:clamp(13px,4vw,21px);}#tab-budget .budget-grid .budget-overall strong{font-size:26px;}#tab-budget .panel-title{font-size:19px;}}
 
 </style>
 </head>
@@ -3598,20 +3636,34 @@ function renderBudget() {
     const totals={manu:0,nishi:0,unassigned:0};
     for(const expense of budgetExpenses) {const a=budgetAllocation(expense,counts);for(const side of Object.keys(totals))totals[side]+=a[side];}
     const money = value => budgetLoaded ? budgetMoney(value) : '—';
-    budgetCard(root,"Manu's side",money(totals.manu),`${counts.manu} estimated guests`);
-    budgetCard(root,"Nishi's side",money(totals.nishi),`${counts.nishi} estimated guests`);
-    budgetCard(root,'Total budget',money(totals.manu+totals.nishi+totals.unassigned),`${counts.manu+counts.nishi+counts.unassigned} estimated guests`);
     const paid=paymentTotals();
-    budgetCard(root,"Manu paid",money(paid.manu));
-    budgetCard(root,"Nishi paid",money(paid.nishi));
+    const totalDue=totals.manu+totals.nishi+totals.unassigned;
+    const totalPaid=paid.manu+paid.nishi;
+    budgetCard(root,'Total budget',money(totalDue),`${counts.manu+counts.nishi+counts.unassigned} estimated guests`);
+    root.lastElementChild.classList.add('budget-overall');
+    budgetCard(root,'Total paid',money(totalPaid));
+    root.lastElementChild.classList.add('budget-paid');
+    if(budgetLoaded && totalDue>0){
+        const percent=Math.max(0,Math.min(100,totalPaid/totalDue*100));
+        const track=budgetNode('div','','budget-progress');
+        track.setAttribute('role','progressbar');track.setAttribute('aria-label','Budget paid');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow',String(Math.round(percent)));
+        const fill=document.createElement('span');fill.style.width=percent+'%';track.append(fill);
+        root.lastElementChild.append(track,budgetNode('div',`${(totalPaid/totalDue*100).toFixed(1)}% of budget paid`,'budget-muted'));
+    }
+    budgetCard(root,'Total outstanding (vendors)',money(Math.max(0,totalDue-totalPaid)),budgetLoaded&&totalPaid>totalDue?'Total overpaid '+budgetMoney(totalPaid-totalDue):'');
+    budgetCard(root,"Manu's allocated cost",money(totals.manu),`${counts.manu} estimated guests`);
+    budgetCard(root,"Nishi's allocated cost",money(totals.nishi),`${counts.nishi} estimated guests`);
+    budgetCard(root,"Manu paid",money(paid.manu));root.lastElementChild.classList.add('budget-paid');
+    budgetCard(root,"Nishi paid",money(paid.nishi));root.lastElementChild.classList.add('budget-paid');
+    budgetCard(root,'Unallocated guest cost',money(totals.unassigned),`${counts.unassigned} unassigned guests`);
+    root.lastElementChild.style.gridColumn='1 / -1';
+    const remainingRow=budgetNode('div','','budget-remaining-row');
     for(const [side,due,amountPaid] of [['Manu',totals.manu,paid.manu],['Nishi',totals.nishi,paid.nishi]]) {
         const balance=due-amountPaid;
         const overpaid=budgetLoaded && balance<0;
-        budgetCard(root,`${side} remaining payment`,money(Math.max(0,balance)),overpaid?`Overpaid ${budgetMoney(-balance)}`:'Allocated cost minus payments');
+        budgetCard(remainingRow,`${side} remaining payment`,money(Math.max(0,balance)),overpaid?`Overpaid ${budgetMoney(-balance)}`:'Allocated cost minus payments');
     }
-    budgetCard(root,'Total paid',money(paid.manu+paid.nishi));
-    budgetCard(root,'Total outstanding (vendors)',money(Math.max(0,totals.manu+totals.nishi+totals.unassigned-paid.manu-paid.nishi)),budgetLoaded&&paid.manu+paid.nishi>totals.manu+totals.nishi+totals.unassigned?'Total overpaid '+budgetMoney(paid.manu+paid.nishi-totals.manu-totals.nishi-totals.unassigned):'');
-    budgetCard(root,'Unallocated guest cost',money(totals.unassigned),`${counts.unassigned} unassigned guests`);
+    root.append(remainingRow);
     budgetEl('budgetGuestNote').textContent=counts.unassigned ? `${counts.unassigned} estimated guests have no side assigned. Their guest costs are included in the total but not charged to either side.` : 'All estimated guests are allocated to a side.';
     if(!budgetLoaded) {list.append(budgetNode('p','Load the budget to see saved expenses.','budget-muted'));return;}
     if(!budgetExpenses.length){list.append(budgetNode('p','No expenses added yet.','budget-muted'));return;}
