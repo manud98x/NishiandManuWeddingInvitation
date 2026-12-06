@@ -335,7 +335,7 @@ button {
     display: grid;
     grid-template-columns:
         repeat(
-            5,
+            6,
             minmax(
                 0,
                 1fr
@@ -1810,7 +1810,7 @@ code {
         overflow-x: auto;
         grid-template-columns:
             repeat(
-                5,
+                6,
                 minmax(
                     135px,
                     1fr
@@ -2493,6 +2493,20 @@ code {
 .rsvp-chart-item small { font-weight:normal; }
 .rsvp-chart-total { padding-top:10px; border-top:1px solid #e6dcd0; font-size:13px; }
 @media (max-width: 480px) { .rsvp-response-chart { padding:14px; } .rsvp-chart-body { gap:16px; } .rsvp-chart-legend { flex-basis:100%; } .rsvp-pie { width:144px; height:144px; flex-basis:144px; } }
+
+/* Budget tab: scoped to preserve existing admin layouts. */
+#tab-budget .budget-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+#tab-budget .budget-grid .summary-card {min-width:0;overflow-wrap:anywhere;}
+#tab-budget .budget-grid strong {display:block;font-size:clamp(19px,3vw,29px);color:#a67c00;font-variant-numeric:tabular-nums;}
+#tab-budget .budget-expense {border:1px solid #ddcda9;background:#fffdf9;border-radius:6px;padding:14px;margin:10px 0;overflow-wrap:anywhere;}
+#tab-budget .budget-expense h3 {margin:0 0 5px;font-family:"Playfair Display",serif;color:#6e5c4e;font-size:19px;}
+#tab-budget .budget-expense .budget-grid {margin:12px 0 0;}
+#tab-budget .budget-expense .budget-grid > div {padding:8px;border-top:1px solid #ddcda9;min-width:0;}
+#tab-budget .budget-expense .button-row {margin-top:12px;}
+#tab-budget .budget-warning {color:#8b4c29;font-size:15px;line-height:1.5;}
+#tab-budget .budget-muted {color:#806d5a;font-size:14px;line-height:1.5;}
+@media(max-width:600px){#tab-budget .budget-grid {gap:8px;}#tab-budget .budget-expense {padding:10px;}#tab-budget .budget-grid .summary-card {padding:10px 6px;}}
+
 </style>
 </head>
 
@@ -2616,6 +2630,7 @@ code {
                 Tables
             </button>
 
+            <button class="nav-button" type="button" data-tab="budget">Budget</button>
         </nav>
 
 
@@ -3427,6 +3442,44 @@ code {
         </div>
 
 
+        <!-- BUDGET -->
+        <div class="tab-page" id="tab-budget">
+            <section class="panel">
+                <h2 class="panel-title">Wedding Budget</h2>
+                <p class="panel-copy">Shared expenses are split equally. Guest expenses are charged to each side according to estimated attendance.</p>
+                <div id="budgetStatus" class="status hidden" role="status"></div>
+                <div class="budget-grid" id="budgetTotals"></div>
+                <p id="budgetGuestNote" class="budget-warning" aria-live="polite"></p>
+                <div class="button-row"><button class="button secondary" id="budgetRefresh" type="button">Refresh Budget &amp; RSVPs</button></div>
+            </section>
+            <section class="panel">
+                <h2 class="panel-title" id="budgetFormTitle">Add Expense</h2>
+                <p class="panel-copy">Enter each expense below. For shared expenses enter the full amount; for guest expenses enter the price per person.</p>
+                <div id="budgetEntryStatus" class="status hidden" role="status" aria-live="polite"></div>
+                <form id="budgetForm">
+                    <div class="field"><label for="budgetName">Expense name</label><input id="budgetName" maxlength="150" required placeholder="e.g. Decorations"></div>
+                    <div class="field"><label for="budgetType">Split method</label><select id="budgetType"><option value="shared">Shared expense (50/50)</option><option value="guest">Per guest (each side pays for their guests)</option></select></div>
+                    <div class="field"><label for="budgetAmount" id="budgetAmountLabel">Total cost (LKR)</label><input id="budgetAmount" type="number" min="0" max="1000000000" step="0.01" required placeholder="0.00"></div>
+                    <div class="button-row"><button class="button" id="budgetSave" type="submit">Add Expense</button><button class="button secondary hidden" id="budgetCancel" type="button">Cancel Edit</button></div>
+                </form>
+            </section>
+            <section class="panel">
+                <h2 class="panel-title" id="paymentFormTitle">Log Payment</h2>
+                <p class="panel-copy">Record deposits, instalments and final payments against an expense. Each payment is credited to the side that paid it.</p>
+                <div id="paymentStatus" class="status hidden" role="status" aria-live="polite"></div>
+                <form id="paymentForm">
+                    <div class="field"><label for="paymentExpense">Expense</label><select id="paymentExpense" required><option value="">Select expense</option></select></div>
+                    <div class="field"><label for="paymentSide">Paid by</label><select id="paymentSide" required><option value="manu">Manu's side</option><option value="nishi">Nishi's side</option></select></div>
+                    <div class="field"><label for="paymentAmount">Amount paid (LKR)</label><input id="paymentAmount" type="number" min="0.01" max="1000000000" step="0.01" required></div>
+                    <div class="field"><label for="paymentDate">Payment date</label><input id="paymentDate" type="date" required></div>
+                    <div class="field"><label for="paymentNote">Note / reference (optional)</label><input id="paymentNote" maxlength="500" placeholder="e.g. Deposit or receipt number"></div>
+                    <div class="button-row"><button class="button" id="paymentSave" type="submit">Log Payment</button><button class="button secondary hidden" id="paymentCancel" type="button">Cancel Edit</button></div>
+                </form>
+            </section>
+            <section class="panel"><h2 class="panel-title">Expense Breakdown</h2><div id="budgetExpenses"></div></section>
+            <section class="panel"><h2 class="panel-title">Payment History</h2><div id="paymentHistory"></div></section>
+        </div>
+
         <!-- SESSION -->
 
         <section class="panel">
@@ -3458,6 +3511,126 @@ code {
 <div id="seatingPrintRoot" class="seating-print-root" aria-hidden="true"></div>
 
 <script>
+
+
+/* Budget storage is isolated from invitation, RSVP and seating registries. */
+let budgetPayments = [], paymentEditing = null;
+let budgetExpenses = [], budgetEditing = null, budgetLoaded = false, budgetBusy = false, budgetSession = 0;
+const BUDGET_API = '/.netlify/functions/admin-budget';
+const budgetEl = id => document.getElementById(id);
+const budgetMoney = cents => 'LKR ' + (cents/100).toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2});
+function budgetGuestCounts() {
+    const counts = {manu:0,nishi:0,unassigned:0};
+    const responses = new Map(rsvpRows.map(row=>[row.code,row]));
+    for (const invitation of invitations) {
+        const category = invitationCategory(invitation);
+        const side = ['Manu','Family Manu'].includes(category) ? 'manu' : ['Nishi','Family Nishi'].includes(category) ? 'nishi' : 'unassigned';
+        counts[side] += estimatedInvitationPeople(invitation,responses.get(invitation.code));
+    }
+    return counts;
+}
+function budgetAllocation(expense, counts) {
+    const cents = Math.round(expense.amount*100);
+    if (expense.type==='guest') return {manu:cents*counts.manu,nishi:cents*counts.nishi,unassigned:cents*counts.unassigned};
+    const manu = Math.floor(cents/2);
+    return {manu,nishi:cents-manu,unassigned:0};
+}
+function budgetNode(tag, text, cls) {
+    const el = document.createElement(tag); el.textContent = text; if(cls) el.className=cls; return el;
+}
+function budgetCard(root,label,value,detail) {
+    const card = budgetNode('div','','summary-card');
+    card.append(budgetNode('strong',value),budgetNode('div',label,'summary-label'));
+    if(detail) card.append(budgetNode('div',detail,'budget-muted'));
+    root.append(card);
+}
+function paymentTotals(expenseId=null) {
+    const paid={manu:0,nishi:0};
+    for(const p of budgetPayments) if(expenseId===null || p.expenseId===expenseId) paid[p.side]+=Math.round(p.amount*100);
+    return paid;
+}
+function paymentBalance(due,paid) {const remaining=due-paid;return remaining<0 ? 'Overpaid '+budgetMoney(-remaining) : 'Remaining '+budgetMoney(remaining);}
+function resetPaymentForm(){paymentEditing=null;budgetEl('paymentForm').reset();const now=new Date();budgetEl('paymentDate').value=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);budgetEl('paymentFormTitle').textContent='Log Payment';budgetEl('paymentSave').textContent='Log Payment';budgetEl('paymentCancel').classList.add('hidden');}
+function editPayment(p){if(budgetBusy)return;paymentEditing=p.id;budgetEl('paymentExpense').value=p.expenseId;budgetEl('paymentSide').value=p.side;budgetEl('paymentAmount').value=p.amount;budgetEl('paymentDate').value=p.date;budgetEl('paymentNote').value=p.note||'';budgetEl('paymentFormTitle').textContent='Edit Payment';budgetEl('paymentSave').textContent='Save Payment';budgetEl('paymentCancel').classList.remove('hidden');budgetEl('paymentFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}
+function renderPayments(){
+    const select=budgetEl('paymentExpense'), previous=select.value, history=budgetEl('paymentHistory');
+    select.replaceChildren(new Option('Select expense',''));for(const e of budgetExpenses)select.add(new Option(e.name,e.id));select.value=previous;
+    if(!select.value)select.value='';
+    budgetEl('paymentSave').disabled=budgetBusy||!budgetLoaded||!budgetExpenses.length;budgetEl('paymentCancel').disabled=budgetBusy;
+    history.replaceChildren();if(!budgetLoaded||!budgetPayments.length){history.append(budgetNode('p',budgetLoaded?'No payments logged yet.':'Load the budget to see saved payments.','budget-muted'));return;}
+    for(const p of [...budgetPayments].sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)))){
+        const card=budgetNode('div','','budget-expense');const expense=budgetExpenses.find(e=>e.id===p.expenseId);
+        card.append(budgetNode('h3',expense?.name||'Expense unavailable'),budgetNode('strong',budgetMoney(Math.round(p.amount*100))),budgetNode('div',`${p.date} · ${p.side==='manu'?"Manu's side":"Nishi's side"}`,'budget-muted'));
+        if(p.note)card.append(budgetNode('p',p.note,'budget-muted'));
+        const actions=budgetNode('div','','button-row'),edit=budgetNode('button','Edit','button secondary'),del=budgetNode('button','Delete','button danger');
+        edit.type=del.type='button';edit.disabled=del.disabled=budgetBusy;edit.onclick=()=>editPayment(p);del.onclick=()=>{if(confirm('Delete this payment record?'))saveBudgetChange({action:'deletePayment',id:p.id});};actions.append(edit,del);card.append(actions);history.append(card);
+    }
+}
+function renderBudget() {
+    const root=budgetEl('budgetTotals'), list=budgetEl('budgetExpenses');
+    if(!root || !list) return;
+    root.replaceChildren(); list.replaceChildren(); renderPayments();
+    const counts=budgetGuestCounts();
+    const totals={manu:0,nishi:0,unassigned:0};
+    for(const expense of budgetExpenses) {const a=budgetAllocation(expense,counts);for(const side of Object.keys(totals))totals[side]+=a[side];}
+    const money = value => budgetLoaded ? budgetMoney(value) : '—';
+    budgetCard(root,"Manu's side",money(totals.manu),`${counts.manu} estimated guests`);
+    budgetCard(root,"Nishi's side",money(totals.nishi),`${counts.nishi} estimated guests`);
+    budgetCard(root,'Total budget',money(totals.manu+totals.nishi+totals.unassigned),`${counts.manu+counts.nishi+counts.unassigned} estimated guests`);
+    const paid=paymentTotals();
+    budgetCard(root,"Manu paid",money(paid.manu),budgetLoaded?paymentBalance(totals.manu,paid.manu):'');
+    budgetCard(root,"Nishi paid",money(paid.nishi),budgetLoaded?paymentBalance(totals.nishi,paid.nishi):'');
+    budgetCard(root,'Total paid',money(paid.manu+paid.nishi));
+    budgetCard(root,'Total outstanding (vendors)',money(Math.max(0,totals.manu+totals.nishi+totals.unassigned-paid.manu-paid.nishi)),budgetLoaded&&paid.manu+paid.nishi>totals.manu+totals.nishi+totals.unassigned?'Total overpaid '+budgetMoney(paid.manu+paid.nishi-totals.manu-totals.nishi-totals.unassigned):'');
+    budgetCard(root,'Unallocated guest cost',money(totals.unassigned),`${counts.unassigned} unassigned guests`);
+    budgetEl('budgetGuestNote').textContent=counts.unassigned ? `${counts.unassigned} estimated guests have no side assigned. Their guest costs are included in the total but not charged to either side.` : 'All estimated guests are allocated to a side.';
+    if(!budgetLoaded) {list.append(budgetNode('p','Load the budget to see saved expenses.','budget-muted'));return;}
+    if(!budgetExpenses.length) list.append(budgetNode('p','No expenses added yet.','budget-muted'));
+    for(const expense of budgetExpenses) {
+        const a=budgetAllocation(expense,counts), card=budgetNode('div','','budget-expense');
+        card.append(budgetNode('h3',expense.name),budgetNode('div',expense.type==='guest' ? `${budgetMoney(Math.round(expense.amount*100))} per guest` : `${budgetMoney(Math.round(expense.amount*100))} · Shared 50/50`,'budget-muted'));
+        const grid=budgetNode('div','','budget-grid');
+        for(const [label,val] of [["Manu's side",a.manu],["Nishi's side",a.nishi],['Total',a.manu+a.nishi+a.unassigned],['Unallocated',a.unassigned]]) {
+            const cell=budgetNode('div','');cell.append(budgetNode('div',label,'budget-muted'),budgetNode('strong',budgetMoney(val)));grid.append(cell);
+        }
+        const paid=paymentTotals(expense.id);
+        for(const side of ['manu','nishi']) {const cell=budgetNode('div','');cell.append(budgetNode('div',side==='manu'?'Manu paid':'Nishi paid','budget-muted'),budgetNode('strong',budgetMoney(paid[side])),budgetNode('div',paymentBalance(a[side],paid[side]),'budget-muted'));grid.append(cell);}
+        const balance=budgetNode('div','');balance.append(budgetNode('div','Vendor balance (estimated)','budget-muted'),budgetNode('strong',budgetMoney(Math.max(0,a.manu+a.nishi+a.unassigned-paid.manu-paid.nishi))));grid.append(balance);
+        card.append(grid);
+        const actions=budgetNode('div','','button-row');
+        const edit=budgetNode('button','Edit','button secondary');edit.type='button';edit.disabled=budgetBusy;edit.onclick=()=>editBudgetExpense(expense);
+        const del=budgetNode('button','Delete','button danger');del.type='button';del.disabled=budgetBusy;del.onclick=()=>{if(confirm(`Delete expense "${expense.name}"?`)) saveBudgetChange({action:'delete',id:expense.id});};
+        const pay=budgetNode('button','Log Payment','button secondary');pay.type='button';pay.disabled=budgetBusy;pay.onclick=()=>{resetPaymentForm();budgetEl('paymentExpense').value=expense.id;budgetEl('paymentFormTitle').scrollIntoView({behavior:'smooth',block:'center'});};
+        actions.append(edit,del,pay);card.append(actions);list.append(card);
+    }
+}
+function resetBudgetForm() {
+    budgetEditing=null;budgetEl('budgetForm').reset();budgetEl('budgetFormTitle').textContent='Add Expense';budgetEl('budgetCancel').classList.add('hidden');budgetEl('budgetSave').textContent='Add Expense';updateBudgetAmountLabel();
+}
+function updateBudgetAmountLabel(){budgetEl('budgetAmountLabel').textContent=budgetEl('budgetType').value==='guest'?'Price per guest (LKR)':'Total cost (LKR)';}
+function editBudgetExpense(expense){if(budgetBusy)return;budgetEditing=expense.id;budgetEl('budgetName').value=expense.name;budgetEl('budgetType').value=expense.type;budgetEl('budgetAmount').value=expense.amount;budgetEl('budgetFormTitle').textContent='Edit Expense';budgetEl('budgetSave').textContent='Save Changes';budgetEl('budgetCancel').classList.remove('hidden');updateBudgetAmountLabel();budgetEl('budgetFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}
+function budgetSetBusy(busy){budgetBusy=busy;budgetEl('budgetSave').disabled=busy;budgetEl('budgetRefresh').disabled=busy;budgetEl('budgetCancel').disabled=busy;renderBudget();}
+async function refreshBudget(){
+    if(budgetBusy||!getSecret())return;
+    const session=budgetSession;budgetSetBusy(true);showStatus(budgetEl('budgetStatus'),'Refreshing budget and guest counts…');
+    try {
+        const data=await apiRequest(BUDGET_API);
+        if(session!==budgetSession)return;
+        if(!Array.isArray(data.expenses)||!Array.isArray(data.payments))throw new Error('Budget service returned an invalid response. Check that admin-budget.js is deployed.');
+        budgetExpenses=data.expenses;budgetPayments=data.payments||[];budgetLoaded=true;hideStatus(budgetEl('budgetStatus'));
+        const guestResults=await Promise.allSettled([loadInvitations(),loadRsvps()]);
+        if(session!==budgetSession)return;
+        if(guestResults.some(result=>result.status==='rejected'))showStatus(budgetEl('budgetStatus'),'Expenses loaded, but guest counts could not refresh. Totals may be out of date.','error');
+    } catch(error){if(session!==budgetSession)return;budgetLoaded=false;showStatus(budgetEl('budgetStatus'),error.message,'error');}
+    finally {if(session===budgetSession)budgetSetBusy(false);}
+}
+async function saveBudgetChange(body){
+    if(budgetBusy||!getSecret())return;
+    const session=budgetSession;budgetSetBusy(true);
+    try {const data=await apiRequest(BUDGET_API,{method:'POST',body:JSON.stringify(body)});if(session!==budgetSession)return;if(!Array.isArray(data.expenses)||!Array.isArray(data.payments))throw new Error('Budget service returned an invalid response. Check that admin-budget.js is deployed.');budgetExpenses=data.expenses;budgetPayments=data.payments||[];budgetLoaded=true;if(body.action==='savePayment'||body.action==='deletePayment'){if(body.action==='savePayment'||body.id===paymentEditing)resetPaymentForm();showStatus(budgetEl('paymentStatus'),body.action==='savePayment'?'Payment saved successfully.':'Payment deleted.');}else{if(body.action==='save'||body.id===budgetEditing)resetBudgetForm();showStatus(budgetEl('budgetEntryStatus'),'Expense saved successfully.');}}
+    catch(error){if(session===budgetSession)showStatus(budgetEl(['savePayment','deletePayment'].includes(body.action)?'paymentStatus':'budgetEntryStatus'),error.message+' Please ensure admin-budget.js is deployed under netlify/functions, then retry. Your entry has been retained.','error');}
+    finally {if(session===budgetSession)budgetSetBusy(false);}
+}
 
 const INVITATION_API =
     "/.netlify/functions/admin-invitations";
@@ -3754,6 +3927,8 @@ function openTab(
             );
 
     }
+
+    if (tabName === "budget" && getSecret()) refreshBudget();
 
     if (
         tabName ===
@@ -5077,6 +5252,7 @@ function invitationCategory(invitation) {
     return invitedByCategories.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned";
 }
 function renderInvitedBySummary() {
+    renderBudget();
     updateInvitationGuestCounter();
     const counts = Object.fromEntries(invitedByCategories.map(category => [category, { links: 0, invited: 0, attending: 0 }]));
     const responses = new Map(rsvpRows.map(row => [row.code, row]));
@@ -10910,6 +11086,7 @@ function downloadTablesCsv() {
 ========================= */
 
 function logout() {
+    budgetSession++; budgetExpenses=[]; budgetPayments=[]; resetPaymentForm(); hideStatus(budgetEl('paymentStatus')); budgetLoaded=false; budgetBusy=false; resetBudgetForm(); budgetSetBusy(false); hideStatus(budgetEl('budgetStatus')); hideStatus(budgetEl('budgetEntryStatus'));
 
     clearSecret();
 
@@ -10973,6 +11150,19 @@ function logout() {
 /* =========================
    EVENTS
 ========================= */
+
+resetPaymentForm();
+budgetEl('paymentCancel').addEventListener('click',resetPaymentForm);
+budgetEl('paymentForm').addEventListener('submit',event=>{event.preventDefault();if(!budgetEl('paymentForm').reportValidity())return;saveBudgetChange({action:'savePayment',id:paymentEditing,expenseId:budgetEl('paymentExpense').value,side:budgetEl('paymentSide').value,amount:budgetEl('paymentAmount').valueAsNumber,date:budgetEl('paymentDate').value,note:budgetEl('paymentNote').value});});
+budgetEl('budgetType').addEventListener('change',updateBudgetAmountLabel);
+budgetEl('budgetRefresh').addEventListener('click',refreshBudget);
+budgetEl('budgetCancel').addEventListener('click',resetBudgetForm);
+budgetEl('budgetForm').addEventListener('submit',event=>{
+    event.preventDefault();
+    if(!budgetEl('budgetForm').reportValidity())return;
+    saveBudgetChange({action:'save',id:budgetEditing,name:budgetEl('budgetName').value.trim(),type:budgetEl('budgetType').value,amount:budgetEl('budgetAmount').valueAsNumber});
+});
+
 
 document
     .querySelectorAll(
