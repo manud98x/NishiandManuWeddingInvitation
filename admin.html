@@ -2507,6 +2507,21 @@ code {
 #tab-budget .budget-muted {color:#806d5a;font-size:14px;line-height:1.5;}
 @media(max-width:600px){#tab-budget .budget-grid {gap:8px;}#tab-budget .budget-expense {padding:10px;}#tab-budget .budget-grid .summary-card {padding:10px 6px;}}
 
+
+/* Compact, independently scrollable budget tables. */
+#tab-budget .budget-table-wrap {max-width:100%;overflow-x:auto;border:1px solid #ddcda9;border-radius:6px;}
+#tab-budget .budget-table {width:100%;min-width:620px;border-collapse:collapse;background:#fffdf9;}
+#tab-budget .budget-table th,#tab-budget .budget-table td {padding:10px 12px;font-size:13px;letter-spacing:0;vertical-align:middle;overflow-wrap:anywhere;}
+#tab-budget .budget-table th {background:#f7f1e6;text-transform:none;font-weight:600;}
+#tab-budget .budget-table .budget-num {text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#tab-budget .budget-table .budget-group-start td,#tab-budget .budget-table .budget-group-start th {border-top:2px solid #ddcda9;}
+#tab-budget .budget-table .budget-total-row {background:#f7f1e6;font-weight:600;}
+#tab-budget .budget-table .budget-actions {display:flex;flex-wrap:wrap;gap:6px;min-width:100px;}
+#tab-budget .budget-table .budget-actions .button {font-size:12px;padding:6px 9px;min-height:0;white-space:nowrap;}
+#tab-budget .budget-table .budget-muted {font-size:12px;}
+#tab-budget .budget-table .budget-overpaid {color:#8b4c29;}
+@media(max-width:600px){#tab-budget .budget-table th,#tab-budget .budget-table td{padding:8px;font-size:12px;}#tab-budget .budget-table {min-width:560px;} }
+
 </style>
 </head>
 
@@ -3552,19 +3567,28 @@ function paymentTotals(expenseId=null) {
 function paymentBalance(due,paid) {const remaining=due-paid;return remaining<0 ? 'Overpaid '+budgetMoney(-remaining) : 'Remaining '+budgetMoney(remaining);}
 function resetPaymentForm(){paymentEditing=null;budgetEl('paymentForm').reset();const now=new Date();budgetEl('paymentDate').value=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);budgetEl('paymentFormTitle').textContent='Log Payment';budgetEl('paymentSave').textContent='Log Payment';budgetEl('paymentCancel').classList.add('hidden');}
 function editPayment(p){if(budgetBusy)return;paymentEditing=p.id;budgetEl('paymentExpense').value=p.expenseId;budgetEl('paymentSide').value=p.side;budgetEl('paymentAmount').value=p.amount;budgetEl('paymentDate').value=p.date;budgetEl('paymentNote').value=p.note||'';budgetEl('paymentFormTitle').textContent='Edit Payment';budgetEl('paymentSave').textContent='Save Payment';budgetEl('paymentCancel').classList.remove('hidden');budgetEl('paymentFormTitle').scrollIntoView({behavior:'smooth',block:'center'});}
+function budgetTable(root,headers,label){
+    const wrap=budgetNode('div','','budget-table-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',label);
+    const table=budgetNode('table','','budget-table'),head=document.createElement('thead'),row=document.createElement('tr'),body=document.createElement('tbody');
+    for(const header of headers){const th=budgetNode('th',header);th.scope='col';row.append(th);}head.append(row);table.append(head,body);wrap.append(table);root.append(wrap);return body;
+}
+function budgetTableCell(row,value,cls='',tag='td'){const cell=budgetNode(tag,value,cls);row.append(cell);return cell;}
+function budgetTableMoney(row,cents){return budgetTableCell(row,(cents/100).toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2}),'budget-num');}
+function budgetTableBalance(row,due,paid){const cell=budgetTableMoney(row,Math.abs(due-paid));if(paid>due){cell.classList.add('budget-overpaid');cell.append(budgetNode('div','Overpaid','budget-muted'));}return cell;}
 function renderPayments(){
     const select=budgetEl('paymentExpense'), previous=select.value, history=budgetEl('paymentHistory');
     select.replaceChildren(new Option('Select expense',''));for(const e of budgetExpenses)select.add(new Option(e.name,e.id));select.value=previous;
     if(!select.value)select.value='';
     budgetEl('paymentSave').disabled=budgetBusy||!budgetLoaded||!budgetExpenses.length;budgetEl('paymentCancel').disabled=budgetBusy;
     history.replaceChildren();if(!budgetLoaded||!budgetPayments.length){history.append(budgetNode('p',budgetLoaded?'No payments logged yet.':'Load the budget to see saved payments.','budget-muted'));return;}
+    const body=budgetTable(history,['Date','Expense','Paid by','Amount (LKR)','Reference','Actions'],'Payment history');
     for(const p of [...budgetPayments].sort((a,b)=>b.date.localeCompare(a.date)||String(b.createdAt).localeCompare(String(a.createdAt)))){
-        const card=budgetNode('div','','budget-expense');const expense=budgetExpenses.find(e=>e.id===p.expenseId);
-        card.append(budgetNode('h3',expense?.name||'Expense unavailable'),budgetNode('strong',budgetMoney(Math.round(p.amount*100))),budgetNode('div',`${p.date} · ${p.side==='manu'?"Manu's side":"Nishi's side"}`,'budget-muted'));
-        if(p.note)card.append(budgetNode('p',p.note,'budget-muted'));
-        const actions=budgetNode('div','','button-row'),edit=budgetNode('button','Edit','button secondary'),del=budgetNode('button','Delete','button danger');
-        edit.type=del.type='button';edit.disabled=del.disabled=budgetBusy;edit.onclick=()=>editPayment(p);del.onclick=()=>{if(confirm('Delete this payment record?'))saveBudgetChange({action:'deletePayment',id:p.id});};actions.append(edit,del);card.append(actions);history.append(card);
+        const row=document.createElement('tr'),expense=budgetExpenses.find(e=>e.id===p.expenseId);
+        budgetTableCell(row,p.date);budgetTableCell(row,expense?.name||'Expense unavailable');budgetTableCell(row,p.side==='manu'?'Manu':'Nishi');budgetTableMoney(row,Math.round(p.amount*100));budgetTableCell(row,p.note||'—');
+        const cell=budgetTableCell(row,''),actions=budgetNode('div','','budget-actions'),edit=budgetNode('button','Edit','button secondary'),del=budgetNode('button','Delete','button danger');
+        edit.type=del.type='button';edit.disabled=del.disabled=budgetBusy;edit.onclick=()=>editPayment(p);del.onclick=()=>{if(confirm('Delete this payment record?'))saveBudgetChange({action:'deletePayment',id:p.id});};actions.append(edit,del);cell.append(actions);body.append(row);
     }
+    const total=document.createElement('tr');total.className='budget-total-row';const label=budgetTableCell(total,'Total paid');label.colSpan=3;const paid=paymentTotals();budgetTableMoney(total,paid.manu+paid.nishi);budgetTableCell(total,'').colSpan=2;body.append(total);
 }
 function renderBudget() {
     const root=budgetEl('budgetTotals'), list=budgetEl('budgetExpenses');
@@ -3578,30 +3602,39 @@ function renderBudget() {
     budgetCard(root,"Nishi's side",money(totals.nishi),`${counts.nishi} estimated guests`);
     budgetCard(root,'Total budget',money(totals.manu+totals.nishi+totals.unassigned),`${counts.manu+counts.nishi+counts.unassigned} estimated guests`);
     const paid=paymentTotals();
-    budgetCard(root,"Manu paid",money(paid.manu),budgetLoaded?paymentBalance(totals.manu,paid.manu):'');
-    budgetCard(root,"Nishi paid",money(paid.nishi),budgetLoaded?paymentBalance(totals.nishi,paid.nishi):'');
+    budgetCard(root,"Manu paid",money(paid.manu));
+    budgetCard(root,"Nishi paid",money(paid.nishi));
+    for(const [side,due,amountPaid] of [['Manu',totals.manu,paid.manu],['Nishi',totals.nishi,paid.nishi]]) {
+        const balance=due-amountPaid;
+        const overpaid=budgetLoaded && balance<0;
+        budgetCard(root,`${side} remaining payment`,money(Math.max(0,balance)),overpaid?`Overpaid ${budgetMoney(-balance)}`:'Allocated cost minus payments');
+    }
     budgetCard(root,'Total paid',money(paid.manu+paid.nishi));
     budgetCard(root,'Total outstanding (vendors)',money(Math.max(0,totals.manu+totals.nishi+totals.unassigned-paid.manu-paid.nishi)),budgetLoaded&&paid.manu+paid.nishi>totals.manu+totals.nishi+totals.unassigned?'Total overpaid '+budgetMoney(paid.manu+paid.nishi-totals.manu-totals.nishi-totals.unassigned):'');
     budgetCard(root,'Unallocated guest cost',money(totals.unassigned),`${counts.unassigned} unassigned guests`);
     budgetEl('budgetGuestNote').textContent=counts.unassigned ? `${counts.unassigned} estimated guests have no side assigned. Their guest costs are included in the total but not charged to either side.` : 'All estimated guests are allocated to a side.';
     if(!budgetLoaded) {list.append(budgetNode('p','Load the budget to see saved expenses.','budget-muted'));return;}
-    if(!budgetExpenses.length) list.append(budgetNode('p','No expenses added yet.','budget-muted'));
-    for(const expense of budgetExpenses) {
-        const a=budgetAllocation(expense,counts), card=budgetNode('div','','budget-expense');
-        card.append(budgetNode('h3',expense.name),budgetNode('div',expense.type==='guest' ? `${budgetMoney(Math.round(expense.amount*100))} per guest` : `${budgetMoney(Math.round(expense.amount*100))} · Shared 50/50`,'budget-muted'));
-        const grid=budgetNode('div','','budget-grid');
-        for(const [label,val] of [["Manu's side",a.manu],["Nishi's side",a.nishi],['Total',a.manu+a.nishi+a.unassigned],['Unallocated',a.unassigned]]) {
-            const cell=budgetNode('div','');cell.append(budgetNode('div',label,'budget-muted'),budgetNode('strong',budgetMoney(val)));grid.append(cell);
-        }
-        const paid=paymentTotals(expense.id);
-        for(const side of ['manu','nishi']) {const cell=budgetNode('div','');cell.append(budgetNode('div',side==='manu'?'Manu paid':'Nishi paid','budget-muted'),budgetNode('strong',budgetMoney(paid[side])),budgetNode('div',paymentBalance(a[side],paid[side]),'budget-muted'));grid.append(cell);}
-        const balance=budgetNode('div','');balance.append(budgetNode('div','Vendor balance (estimated)','budget-muted'),budgetNode('strong',budgetMoney(Math.max(0,a.manu+a.nishi+a.unassigned-paid.manu-paid.nishi))));grid.append(balance);
-        card.append(grid);
-        const actions=budgetNode('div','','button-row');
-        const edit=budgetNode('button','Edit','button secondary');edit.type='button';edit.disabled=budgetBusy;edit.onclick=()=>editBudgetExpense(expense);
-        const del=budgetNode('button','Delete','button danger');del.type='button';del.disabled=budgetBusy;del.onclick=()=>{if(confirm(`Delete expense "${expense.name}"?`)) saveBudgetChange({action:'delete',id:expense.id});};
-        const pay=budgetNode('button','Log Payment','button secondary');pay.type='button';pay.disabled=budgetBusy;pay.onclick=()=>{resetPaymentForm();budgetEl('paymentExpense').value=expense.id;budgetEl('paymentFormTitle').scrollIntoView({behavior:'smooth',block:'center'});};
-        actions.append(edit,del,pay);card.append(actions);list.append(card);
+    if(!budgetExpenses.length){list.append(budgetNode('p','No expenses added yet.','budget-muted'));return;}
+    list.append(budgetNode('p','All amounts in LKR. Scroll the table sideways on smaller screens.','budget-muted'));
+    const body=budgetTable(list,['Expense','Side','Allocated','Paid','Balance','Actions'],'Expense payment breakdown');
+    for(const expense of budgetExpenses){
+        const a=budgetAllocation(expense,counts),paid=paymentTotals(expense.id),rows=[['Manu',a.manu,paid.manu],['Nishi',a.nishi,paid.nishi]];
+        if(a.unassigned)rows.push(['Unallocated',a.unassigned,0]);
+        rows.push(['Total',a.manu+a.nishi+a.unassigned,paid.manu+paid.nishi]);
+        rows.forEach(([side,due,payment],index)=>{
+            const row=document.createElement('tr');if(index===0)row.className='budget-group-start';if(side==='Total')row.className='budget-total-row';
+            if(index===0){const name=budgetTableCell(row,expense.name);name.rowSpan=rows.length;name.append(budgetNode('div',expense.type==='guest'?budgetMoney(Math.round(expense.amount*100))+' / guest':'Shared 50/50','budget-muted'));}
+            budgetTableCell(row,side);budgetTableMoney(row,due);budgetTableMoney(row,payment);budgetTableBalance(row,due,payment);
+            if(index===0){const cell=budgetTableCell(row,'');cell.rowSpan=rows.length;const actions=budgetNode('div','','budget-actions');
+                const edit=budgetNode('button','Edit','button secondary');edit.type='button';edit.disabled=budgetBusy;edit.onclick=()=>editBudgetExpense(expense);
+                const del=budgetNode('button','Delete','button danger');del.type='button';del.disabled=budgetBusy;del.onclick=()=>{if(confirm(`Delete expense "${expense.name}"?`)) saveBudgetChange({action:'delete',id:expense.id});};
+                const pay=budgetNode('button','Log Payment','button secondary');pay.type='button';pay.disabled=budgetBusy;pay.onclick=()=>{resetPaymentForm();budgetEl('paymentExpense').value=expense.id;budgetEl('paymentFormTitle').scrollIntoView({behavior:'smooth',block:'center'});};
+                actions.append(edit,del,pay);cell.append(actions);
+            }body.append(row);
+        });
+    }
+    for(const [side,due,payment] of [['Manu',totals.manu,paid.manu],['Nishi',totals.nishi,paid.nishi],...(totals.unassigned?[['Unallocated',totals.unassigned,0]]:[]),['Total',totals.manu+totals.nishi+totals.unassigned,paid.manu+paid.nishi]]){
+        const row=document.createElement('tr');row.className='budget-total-row';budgetTableCell(row,side==='Total'?'Grand total':'All expenses');budgetTableCell(row,side);budgetTableMoney(row,due);budgetTableMoney(row,payment);budgetTableBalance(row,due,payment);budgetTableCell(row,'');body.append(row);
     }
 }
 function resetBudgetForm() {
