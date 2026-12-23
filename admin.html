@@ -2560,6 +2560,34 @@ code {
 #tab-budget .budget-table .budget-overpaid {color:#087f65;}
 @media(max-width:600px){#tab-budget .panel{padding:14px 10px;}#tab-budget .budget-grid,#tab-budget .budget-remaining-row{gap:8px;}#tab-budget .budget-grid .summary-card{padding:12px 8px;}#tab-budget .budget-grid .summary-label{font-size:11px;}#tab-budget .budget-grid strong{font-size:clamp(13px,4vw,21px);}#tab-budget .budget-grid .budget-overall strong{font-size:26px;}#tab-budget .panel-title{font-size:19px;}}
 
+/* Invitation list category selection and export */
+.invitation-export-filter {
+    min-width: 0; margin: 20px 0; padding: 16px;
+    border: 1px solid #ddcda9; border-radius: 6px; background: #fffdf9;
+}
+.invitation-export-filter legend {
+    padding: 0 8px; font-family: "Playfair Display", serif;
+    color: #806c58; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;
+}
+.invitation-category-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.invitation-category-options label {
+    display: flex; align-items: center; gap: 9px; min-height: 44px;
+    padding: 7px 10px; border: 1px solid #e6dbc4; border-radius: 5px;
+    cursor: pointer; font-size: 18px; font-weight: 600; line-height: 1.2;
+}
+.invitation-category-options label:has(input:checked) { border-color: #c7a34d; background: #fff8e8; }
+.invitation-category-options input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: #a67c00; margin: 0; }
+.invitation-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.invitation-filter-actions .button { width: auto; padding: 9px 12px; font-size: 10px; letter-spacing: .6px; }
+.invitation-export-count { margin: 12px 0; font-size: 17px; font-weight: 700; color: #6e5c4e; }
+.invitation-download-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+.invitation-export-note { margin: 8px 0 0; color: #6e5c4e; font-size: 15px; line-height: 1.35; }
+@media (max-width: 420px) {
+    .invitation-download-actions { grid-template-columns: 1fr; }
+    .invitation-export-filter { padding: 12px; }
+    .invitation-category-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .invitation-category-options label { font-size: 16px; padding: 7px; gap: 5px; }
+}
 </style>
 </head>
 
@@ -2938,7 +2966,7 @@ code {
 
                 </div>
 
-                <div class="button-row">
+                <div>
 
                     <button
                         class="button secondary"
@@ -2948,18 +2976,32 @@ code {
                         Refresh
                     </button>
 
-                    <button
-                        class="button secondary"
-                        id="downloadInvitationCsvButton"
-                        type="button"
-                    >
-                        Download CSV
-                    </button>
+
 
                 </div>
 
                 <div id="invitedBySummary" class="invited-by-summary"></div>
-                <div class="field"><label for="invitedByFilter">Filter by Invited By</label><select id="invitedByFilter"><option value="">All categories</option><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select></div>
+                <fieldset class="invitation-export-filter" id="invitedByFilter">
+                    <legend>Filter by Invited By</legend>
+                    <div class="invitation-category-options">
+                        <label><input type="checkbox" value="Manu" checked> Manu</label>
+                        <label><input type="checkbox" value="Family Manu" checked> Family Manu</label>
+                        <label><input type="checkbox" value="Nishi" checked> Nishi</label>
+                        <label><input type="checkbox" value="Family Nishi" checked> Family Nishi</label>
+                        <label><input type="checkbox" value="Unassigned" checked> Unassigned</label>
+                    </div>
+                    <div class="invitation-filter-actions">
+                        <button type="button" class="button secondary" id="selectAllInvitationCategories">Select all</button>
+                        <button type="button" class="button secondary" id="clearInvitationCategories">Clear all</button>
+                    </div>
+                    <div id="invitationExportCount" class="invitation-export-count" aria-live="polite"></div>
+                    <div class="invitation-download-actions">
+                        <button type="button" class="button" id="downloadInvitationReportButton">Download Guest Report</button>
+                        <button type="button" class="button secondary" id="downloadInvitationCsvButton">Download CSV</button>
+                    </div>
+                    <p class="invitation-export-note">Both downloads include only accepted and pending invitations that match your filters. Open the guest report to print or save as PDF.</p>
+                    <div id="invitationExportStatus" class="status hidden" role="status"></div>
+                </fieldset>
                 <div class="field">
                     <label for="invitationSort">Sort / Group Invitations</label>
                     <select id="invitationSort">
@@ -4704,7 +4746,7 @@ async function generateInvitations() {
 
         if (Number(result.createdCount) > 0) {
             document.getElementById("invitationSort").value = "newest";
-            document.getElementById("invitedByFilter").value = "";
+            setInvitationCategories(true);
             document.getElementById("searchGuests").value = "";
         }
         renderInvitations();
@@ -5337,6 +5379,7 @@ function invitationCategory(invitation) {
     return invitedByCategories.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned";
 }
 function renderInvitedBySummary() {
+    refreshInvitationExportCount();
     renderBudget();
     updateInvitationGuestCounter();
     const counts = Object.fromEntries(invitedByCategories.map(category => [category, { links: 0, invited: 0, attending: 0 }]));
@@ -5394,18 +5437,8 @@ function renderInvitations() {
             .toLocaleLowerCase();
 
 
-    const categoryFilter = document.getElementById("invitedByFilter").value;
-    const filtered =
-        invitations
-            .filter(
-                invitation =>
-                    (!categoryFilter || invitationCategory(invitation) === categoryFilter) && invitation
-                        .name
-                        .toLocaleLowerCase()
-                        .includes(
-                            search
-                        )
-            );
+    const filtered = matchingInvitations(invitations, selectedInvitationCategories(), search);
+    if (!invitationExportBusy) hideStatus(document.getElementById("invitationExportStatus"));
 
 
     const sortMode = document.getElementById("invitationSort").value;
@@ -10990,55 +11023,204 @@ function downloadCsvFile(
 
 document.getElementById("invitedByFilter").addEventListener("change", renderInvitations);
 document.getElementById("invitationSort").addEventListener("change", renderInvitations);
+document.getElementById("selectAllInvitationCategories").addEventListener("click", () => {
+    setInvitationCategories(true);
+    renderInvitations();
+});
+document.getElementById("clearInvitationCategories").addEventListener("click", () => {
+    setInvitationCategories(false);
+    renderInvitations();
+});
+document.getElementById("downloadInvitationReportButton").addEventListener("click", () => exportInvitationList("report"));
+
+let invitationExportBusy = false;
+
+function selectedInvitationCategories() {
+    return Array.from(document.querySelectorAll("#invitedByFilter input:checked"), input => input.value);
+}
+
+function setInvitationCategories(checked) {
+    document.querySelectorAll("#invitedByFilter input[type=checkbox]").forEach(input => {
+        input.checked = checked;
+    });
+}
+
+function matchingInvitations(registry, categories, search = "") {
+    const selected = new Set(categories);
+    const query = search.trim().toLocaleLowerCase();
+    return registry.filter(invitation =>
+        selected.has(invitationCategory(invitation)) &&
+        String(invitation.name || "").toLocaleLowerCase().includes(query)
+    );
+}
+
+function updateInvitationExportButtons(count) {
+    for (const id of ["downloadInvitationCsvButton", "downloadInvitationReportButton"]) {
+        document.getElementById(id).disabled = invitationExportBusy || count === 0;
+    }
+}
+
+function refreshInvitationExportCount(registry = invitations, responses = rsvpRows) {
+    const categories = selectedInvitationCategories();
+    const query = document.getElementById("searchGuests").value;
+    const rows = buildInvitationExportRows(registry, responses, categories, query);
+    const totals = summarizeInvitationExport(rows);
+    document.getElementById("invitationExportCount").textContent =
+        `${categories.length} of ${invitedByCategories.length} categories · ${totals.links} to download (${totals.Accepted} accepted, ${totals.Pending} pending)`;
+    updateInvitationExportButtons(totals.links);
+}
+
+function buildInvitationExportRows(registry, responses, categories, search) {
+    const byCode = new Map(responses.map(row => [row.code, row]));
+    return matchingInvitations(registry, categories, search)
+        .filter(invitation => byCode.get(invitation.code)?.status !== "No")
+        .map(invitation => {
+            const response = byCode.get(invitation.code);
+            const status = response?.status === "Yes" ? "Accepted" : "Pending";
+            const actual = Number.parseInt(response?.guestCount, 10);
+            const hasConfirmedCount = status === "Accepted" && Number.isFinite(actual) && actual > 0;
+            const people = estimatedInvitationPeople(invitation, response);
+            return {
+                name: invitation.name, category: invitationCategory(invitation), code: invitation.code,
+                status, people, confirmed: hasConfirmedCount ? actual : null,
+                estimated: hasConfirmedCount ? null : people,
+                estimateReason: status === "Pending" ? "Pending RSVP" : hasConfirmedCount ? "" : "RSVP count missing"
+            };
+        })
+        .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category) ||
+            String(a.name).localeCompare(String(b.name)));
+}
+
+function summarizeInvitationExport(rows) {
+    return rows.reduce((total, row) => {
+        total.links++;
+        total[row.status]++;
+        total.confirmed += row.confirmed ?? 0;
+        total.estimated += row.estimated ?? 0;
+        total.people += row.people;
+        return total;
+    }, { links: 0, Accepted: 0, Pending: 0, confirmed: 0, estimated: 0, people: 0 });
+}
+
+function invitationReportEscape(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[char]));
+}
+
+// Prevent spreadsheet applications from treating guest-entered strings as formulas.
+function invitationCsvText(value) {
+    const text = String(value ?? "");
+    return /^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text) ? "'" + text : text;
+}
+
+function invitationReportHTML(rows, categories, search, generatedAt = new Date()) {
+    const esc = invitationReportEscape;
+    const totals = summarizeInvitationExport(rows);
+    const date = generatedAt.toLocaleString("en-AU", {dateStyle: "long", timeStyle: "short"});
+    const sections = categories.map(category => {
+        const group = rows.filter(row => row.category === category);
+        const subtotal = summarizeInvitationExport(group);
+        return `<section class="category"><h2>${esc(category)}</h2>
+        <p class="category-summary">${subtotal.links} invitation${subtotal.links === 1 ? "" : "s"} · ${subtotal.Accepted} accepted · ${subtotal.Pending} pending</p>
+        <div class="table-wrap"><table><thead><tr><th scope="col">Invitee</th><th scope="col">RSVP status</th><th scope="col">Confirmed people</th><th scope="col">Estimated people</th></tr></thead>
+        <tbody>${group.length ? group.map(row => `<tr><td>${esc(row.name)}</td><td><span class="rsvp ${row.status.toLowerCase()}">${row.status}</span>${row.estimateReason === "RSVP count missing" ? '<small>Count not provided</small>' : ""}</td><td class="num">${row.confirmed ?? "—"}</td><td class="num">${row.estimated ?? "—"}</td></tr>`).join("") : '<tr><td colspan="4">No matching invitations.</td></tr>'}</tbody>
+        <tfoot><tr><th colspan="2" scope="row">Category total · ${subtotal.people} projected guests</th><td class="num">${subtotal.confirmed}</td><td class="num">${subtotal.estimated}</td></tr></tfoot></table></div></section>`;
+    }).join("");
+    return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Nishi &amp; Manu · Guest List</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Great+Vibes&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fdfaf6;color:#3c3028;font-family:"Cormorant Garamond",Georgia,serif;font-size:18px;line-height:1.35}
+main{max-width:900px;margin:24px auto;padding:36px;background:#fffdf9;border:1px solid #ddcda9;border-radius:8px}
+header{text-align:center;border-bottom:1px solid #d8c79f;padding-bottom:18px;margin-bottom:24px}
+.monogram{font:400 60px/1.2 "Great Vibes",Georgia,serif;color:#9b7626;margin:0}
+h1,h2{font-family:"Playfair Display",Georgia,serif;font-weight:500;color:#806221}h1{font-size:22px;margin:10px 0}h2{font-size:20px;margin:0 0 5px}
+.meta,.category-summary,.note{color:#6e5c4e;font-size:15px;margin:5px 0}
+button{font:500 12px "Playfair Display",Georgia,serif;letter-spacing:1px;color:#fff;background:#967324;border:0;border-radius:5px;padding:12px 20px;cursor:pointer;margin:15px 0 0}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.tile{background:#fff8eb;border:1px solid #dfcca5;border-radius:5px;text-align:center;padding:10px 5px}
+.tile strong{display:block;font-size:30px;line-height:1.1;color:#806221;font-variant-numeric:tabular-nums}
+.tile span{font-size:14px}.category{margin-top:26px}.table-wrap{overflow-x:auto;border:1px solid #dfd4bc;border-radius:5px}table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}
+th,td{padding:9px 12px;border-bottom:1px solid #e9dfce;vertical-align:top;overflow-wrap:anywhere}thead th{font-family:"Playfair Display",Georgia,serif;font-size:12px;color:#705a32;background:#f5eddb}
+thead th:first-child{width:42%}thead th:nth-child(2){width:26%}thead th:nth-child(3),thead th:nth-child(4){width:16%;text-align:center}
+td.num{text-align:center;font-variant-numeric:tabular-nums}tbody tr:nth-child(even){background:#fffbf2}tfoot{background:#f5eddb;font-weight:700}tfoot th,tfoot td{border-bottom:0}
+.rsvp{font-size:14px;font-weight:700;display:inline-block;border-radius:4px;padding:2px 7px;border:1px solid currentColor}.accepted{color:#476340;background:#eef3e9}.pending{color:#866522;background:#fff5d9}small{display:block;font-size:12px;color:#6e5c4e}
+footer{border-top:1px solid #d8c79f;margin-top:24px;padding-top:12px}
+@media(max-width:600px){main{margin:0;border:0;border-radius:0;padding:16px}.monogram{font-size:46px}.summary{grid-template-columns:repeat(2,minmax(0,1fr))}th,td{padding:7px 5px;font-size:15px}thead th{font-size:11px}.rsvp{font-size:12px;padding:2px 3px}}
+@page{size:A4 portrait;margin:13mm}
+@media print{body{background:white;font-size:12pt}main{max-width:none;margin:0;padding:0;border:0;background:white}.no-print{display:none!important}header{margin-bottom:12px}.monogram{font-size:36pt}.summary{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;break-inside:avoid}.tile{padding:6px}.tile strong{font-size:20pt}.category{margin-top:18px}.category h2,.category-summary{break-after:avoid}.table-wrap{overflow:visible}thead{display:table-header-group}tfoot{display:table-row-group}tr{break-inside:avoid}th,td{padding:6px 8px}footer{break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><main>
+<header><p class="monogram">Nishi &amp; Manu</p><h1>Wedding Guest List</h1><p class="meta">Prepared ${esc(date)}</p><p class="meta">${esc(categories.join(" · "))}</p>${search ? `<p class="meta">Search: ${esc(search)}</p>` : ""}<button class="no-print" type="button" onclick="window.print()">Print / Save as PDF</button></header>
+<div class="summary">
+<div class="tile"><strong>${totals.links}</strong><span>Invitations</span></div>
+<div class="tile"><strong>${totals.confirmed}</strong><span>Confirmed people</span></div>
+<div class="tile"><strong>${totals.estimated}</strong><span>Estimated people</span></div>
+<div class="tile"><strong>${totals.people}</strong><span>Projected attendance</span></div>
+</div>
+<p class="meta">${totals.Accepted} accepted · ${totals.Pending} pending</p>
+${sections}
+<footer><p class="note">Projected attendance = confirmed people + estimated people. Family invitations count as 3. Names joined by “and” or “&amp;” count separately. An accepted RSVP without a valid count is also shown as estimated. A dash means not applicable. Counts are a snapshot as of the date above.</p></footer>
+</main></body></html>`;
+}
+
+function downloadInvitationReport(rows, categories, search) {
+    const blob = new Blob([invitationReportHTML(rows, categories, search)], {type:"text/html;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nishi-manu-guest-list.html";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportInvitationList(format) {
+    if (invitationExportBusy || !getSecret()) return;
+    const categories = selectedInvitationCategories();
+    const search = document.getElementById("searchGuests").value.trim();
+    if (!categories.length) return;
+    const status = document.getElementById("invitationExportStatus");
+    const session = budgetSession;
+    invitationExportBusy = true;
+    updateInvitationExportButtons(0);
+    showStatus(status, "Refreshing invitations and RSVP counts…");
+    let snapshot;
+    try {
+        const [registry, rsvps] = await Promise.all([apiRequest(INVITATION_API), apiRequest(RSVP_API)]);
+        if (session !== budgetSession || !getSecret()) return;
+        if (!Array.isArray(registry.invitations) || !Array.isArray(rsvps.rows)) throw new Error("Invalid invitation or RSVP response.");
+        snapshot = { invitations: registry.invitations, responses: rsvps.rows };
+        const rows = buildInvitationExportRows(registry.invitations, rsvps.rows, categories, search);
+        if (!rows.length) {
+            showStatus(status, "No accepted or pending invitations match your filters.", "error");
+            return;
+        }
+        if (format === "report") {
+            downloadInvitationReport(rows, categories, search);
+        } else {
+            downloadCsvFile([
+                ["Guest", "Invited By", "Code", "Invitation Link", "RSVP Status", "Confirmed People", "Estimated People", "Projected Attendance", "Estimate Reason"],
+                ...rows.map(row => [
+                    invitationCsvText(row.name), row.category, invitationCsvText(row.code), invitationUrl(row.code),
+                    row.status, row.confirmed ?? "", row.estimated ?? "", row.people, row.estimateReason
+                ])
+            ], "guest-links.csv");
+        }
+        showStatus(status, `Guest list prepared · ${rows.length} invitation${rows.length === 1 ? "" : "s"}.`);
+    } catch(error) {
+        if (session === budgetSession) showStatus(status, "Could not refresh guest data. Please try again. " + error.message, "error");
+    } finally {
+        invitationExportBusy = false;
+        if (session === budgetSession) refreshInvitationExportCount(snapshot?.invitations, snapshot?.responses);
+        else refreshInvitationExportCount();
+    }
+}
 
 function downloadInvitationCsv() {
-
-    if (
-        invitations.length ===
-        0
-    ) {
-
-        alert(
-            "There are no invitations to export."
-        );
-
-        return;
-
-    }
-
-
-    const rows = [
-
-        [
-            "Guest",
-            "Invited By",
-            "Code",
-            "Invitation Link"
-        ],
-
-        ...invitations.map(
-            invitation => [
-
-                invitation.name,
-                invitationCategory(invitation),
-
-                invitation.code,
-
-                invitationUrl(
-                    invitation.code
-                )
-
-            ]
-        )
-
-    ];
-
-
-    downloadCsvFile(
-        rows,
-        "guest-links.csv"
-    );
-
+    return exportInvitationList("csv");
 }
 
 
@@ -11171,6 +11353,8 @@ function downloadTablesCsv() {
 ========================= */
 
 function logout() {
+    hideStatus(document.getElementById("invitationExportStatus"));
+    setInvitationCategories(true);
     budgetSession++; budgetExpenses=[]; budgetPayments=[]; resetPaymentForm(); hideStatus(budgetEl('paymentStatus')); budgetLoaded=false; budgetBusy=false; resetBudgetForm(); budgetSetBusy(false); hideStatus(budgetEl('budgetStatus')); hideStatus(budgetEl('budgetEntryStatus'));
 
     clearSecret();
@@ -11330,7 +11514,7 @@ document
 
             try {
 
-                await loadInvitations();
+                await Promise.all([loadInvitations(), loadRsvps()]);
                 renderOverview();
 
             } catch (
