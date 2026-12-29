@@ -2332,7 +2332,7 @@ code {
 .print-roster-grid {
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
-    gap:4mm 5mm;
+    gap:5.5mm 6mm;
     align-items:start;
 }
 .print-table-card {
@@ -2652,6 +2652,88 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
 .seating-guest-chip > div, .assigned-item > div, .unassigned-item > div { min-width:0; }
 #tab-seating .table-assignment-row select { min-width:0; max-width:100%; }
 #seatingPeople {color:#88651e;}
+#tableList {gap:20px;}
+#planTableOverview, .seating-report-tools, #planMap, #planTop {scroll-margin-top:90px;}
+#seatingUnassignedList {max-height:440px;overflow-y:auto;}
+#planGuestsLink {display:block;width:fit-content;max-width:100%;margin:0 auto 18px;padding:11px 20px;letter-spacing:1px;}
+#planTableOverview {padding:22px 0 0;margin:24px 0 0;border-top:1px solid #dfcfaa;}
+.directory-title, .directory-tools, .directory-heading, .directory-footer {
+    display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;
+}
+.directory-title h3 {margin:0;color:#72521b;font:500 26px/1.3 "Playfair Display",Georgia,serif;}
+#planTableTotals {margin:5px 0 0;font-size:17px;line-height:1.4;color:#6b5644;}
+.directory-action {font:600 15px/1.4 "Cormorant Garamond",Georgia,serif;color:#785618;border:0;background:none;cursor:pointer;padding:8px 2px;text-decoration:underline;text-underline-offset:4px;}
+.directory-action:hover {color:#49351a;}
+.directory-tools {margin:16px 0;}
+.directory-search {display:flex;align-items:center;gap:8px;flex:1 1 320px;max-width:490px;min-width:0;}
+#planGuestSearch {margin:0;width:100%;min-width:0;font-size:18px;padding:11px 13px;border:1px solid #dccaac;border-radius:6px;background:#fffefa;color:#423325;}
+#planGuestsTitle:focus {outline:none;}
+#planGuestSearch:focus {outline:2px solid #b69345;outline-offset:1px;}
+#planClearSearch {margin-left:6px;}
+#planGuestSearch::placeholder {color:#786956;}
+.directory-key {display:flex;align-items:center;font-size:16px;color:#594633;}
+.directory-key span {display:flex;align-items:center;}
+.directory-key span + span {margin-left:18px;}
+.directory-key span::before {margin-right:7px;}
+.directory-key span::before, .directory-list li::before {content:"";display:block;width:8px;height:8px;flex-shrink:0;border-radius:50%;background:#527860;}
+.directory-key .awaiting::before, .directory-list li.awaiting::before {background:#fff7e6;border:2px solid #b78326;box-sizing:border-box;}
+#planTableRows {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start;}
+.plan-table-entry {min-width:0;background:#fffefa;border:1px solid #e0d1af;border-radius:10px;overflow:hidden;box-shadow:0 4px 12px rgba(82,53,21,.045);}
+.plan-table-entry.current {border-color:#bc953c;box-shadow:0 0 0 1px #bc953c;}
+.directory-head {padding:14px 16px 12px;background:#faf4e6;border-bottom:1px solid #eadfc9;}
+.directory-heading h4 {margin:0;min-width:0;flex:1 1 auto;overflow-wrap:anywhere;font:500 22px/1.3 "Playfair Display",Georgia,serif;color:#624720;}
+.directory-load {color:#4b3c2e;font-size:17px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.directory-counts {margin:5px 0 0;color:#6c5747;font-size:16px;line-height:1.35;}
+.directory-list {list-style:none;margin:0;padding:0 16px;}
+.directory-list li {display:flex;align-items:baseline;padding:10px 0;font-size:19px;font-weight:600;line-height:1.32;color:#3e3027;}
+.directory-list li+li {border-top:1px solid #eee6d7;}
+.directory-list li::before {align-self:flex-start;margin:.46em 10px 0 0;}
+.directory-list li > span {overflow-wrap:anywhere;min-width:0;}
+.directory-list li.match {background:#fff1be;box-shadow:0 0 0 4px #fff1be;}
+.directory-list small {flex:none;margin-left:auto;padding-left:8px;font-size:15px;color:#765831;font-weight:600;}
+.directory-empty {margin:0;padding:16px;font-size:17px;color:#796750;}
+.directory-footer {padding:5px 16px;background:#fdfaf3;border-top:1px solid #eee4ce;}
+.directory-badge {color:#3d654e;font-size:16px;font-weight:700;}
+.directory-badge.full {color:#795927;}
+.directory-badge.over {color:#943d29;}
+#planTableRows > p {grid-column:1/-1;margin:10px 0;font-size:18px;}
+@media(max-width:1000px) {#planTableRows {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}}
+@media(max-width:650px) {
+    #planTableRows {grid-template-columns:minmax(0,1fr);gap:18px;}
+    .directory-title h3 {font-size:22px;}
+    .directory-heading h4 {font-size:20px;}
+    .directory-head {padding:12px;}
+    .directory-list {padding:0 12px;}
+    .directory-list li {font-size:18px;}
+    .directory-footer {padding:4px 12px;}
+    .directory-tools, .directory-title {gap:6px;}
+    .directory-search {max-width:none;}
+    .directory-key {margin-top:6px;}
+    #planGuestSearch {font-size:16px;padding:11px 8px;}
+}
+.seating-report-tools {margin:0 0 14px;container-type:inline-size;}
+.seating-report-actions {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px;}
+.seating-report-actions .button {min-width:0;min-height:44px;line-height:1.4;padding:10px 8px;letter-spacing:1px;}
+#seatingFiltersToggle::after {content:"";display:inline-block;width:6px;height:6px;margin:0 2px 3px 9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);}
+#seatingFiltersToggle[aria-expanded="true"]::after {transform:rotate(225deg);margin-bottom:0;}
+#seatingPdfSummary {margin:7px 0 0;color:#715929;text-align:center;font-size:16px;line-height:1.35;overflow-wrap:anywhere;}
+#planFilterSlot .invitation-export-filter {margin:12px 0 0;padding:12px;}
+#planFilterSlot .guest-filter-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px;}
+#planFilterSlot .field:first-child {grid-column:1/-1;}
+#planFilterSlot .field {margin-bottom:12px;}
+#planFilterSlot .invitation-category-options {grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));}
+#planFilterSlot .invitation-filter-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));}
+#planFilterSlot .invitation-category-options input {margin-right:4px;}
+#planFilterSlot .invitation-category-options label {font-size:16px;overflow-wrap:anywhere;padding:6px;gap:6px;}
+#seatingListFilters .invitation-download-actions {grid-template-columns:1fr;}
+@container (max-width:460px) {
+    .seating-report-actions .button {font-size:10px;letter-spacing:.5px;}
+    #planFilterSlot .guest-filter-fields {grid-template-columns:minmax(0,1fr);}
+}
+@media(max-width:480px) {
+    .seating-report-actions .button {font-size:10px;letter-spacing:.5px;}
+    #planFilterSlot .guest-filter-fields {grid-template-columns:minmax(0,1fr);}
+}
 </style>
 </head>
 
@@ -3348,7 +3430,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
 
             <section class="panel">
 
-                <h2 class="panel-title">
+                <h2 class="panel-title" id="planTop">
                     Seating Plan
                 </h2>
 
@@ -3357,6 +3439,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                     then click a table to manage assignments.
                 </p>
 
+                <button type="button" class="button secondary" id="planGuestsLink">View guests by table ↓</button>
                 <div class="seating-layout-grid">
 
                     <div class="seating-map-card">
@@ -3396,12 +3479,18 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                                 <button class="button" id="editPrintNames" type="button">Edit Seating Names</button>
                                 <button class="button secondary" id="printGuestList" type="button">Print Guest List</button>
                                 <button class="button secondary" id="printSeatingPlanButton" type="button">Print Floor Plan</button>
-                                <button class="button" id="downloadSeatingPdf" type="button">Download Seating List (PDF)</button>
                             </div>
 
                         </div>
 
-                        <p class="invitation-export-note">Seating List PDF uses the filters selected in Your Tables.</p>
+                        <div class="seating-report-tools">
+                            <div class="seating-report-actions">
+                                <button class="button secondary" id="seatingFiltersToggle" type="button" aria-expanded="false" aria-controls="planFilterSlot">Seating list filters</button>
+                                <button class="button" id="downloadSeatingPdf" type="button" aria-describedby="seatingPdfSummary">Download Seating List (PDF)</button>
+                            </div>
+                            <p id="seatingPdfSummary" aria-live="polite"></p>
+                            <div id="planFilterSlot" hidden></div>
+                        </div>
                         <div id="seatingNameWarning" class="status hidden" role="status"></div>
                         <div id="printNamesResult" class="status hidden" role="status"></div>
                         <div class="seating-publish-banner private" id="seatingPublishBanner">
@@ -3413,7 +3502,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                             <div class="seating-publish-time" id="seatingPublishTime">No seating changes saved yet.</div>
                         </div>
 
-                        <div class="seating-map-shell">
+                        <div class="seating-map-shell" id="planMap">
                             <div class="seating-floorplan" id="seatingFloorplan"></div>
                         </div>
 
@@ -3421,6 +3510,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                             Tip: tap or click a table to select it. When layout editing is enabled,
                             drag tables directly on the plan to place them.
                         </div>
+
 
                     </div>
 
@@ -3439,6 +3529,24 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                     </div>
 
                 </div>
+
+                <section id="planTableOverview" aria-labelledby="planGuestsTitle">
+                    <div class="directory-title">
+                        <div>
+                            <h3 id="planGuestsTitle" tabindex="-1">Guests by table</h3>
+                            <p id="planTableTotals" role="status"></p>
+                        </div>
+                        <button class="directory-action" type="button" id="planTopLink">Back to seating plan ↑</button>
+                    </div>
+                    <div class="directory-tools">
+                        <div class="directory-search">
+                            <input id="planGuestSearch" type="search" aria-label="Find a guest or table" placeholder="Find a guest or table" autocomplete="off">
+                            <button class="directory-action" type="button" id="planClearSearch" hidden>Clear</button>
+                        </div>
+                        <div class="directory-key"><span>Confirmed</span><span class="awaiting">Pending</span></div>
+                    </div>
+                    <div id="planTableRows"></div>
+                </section>
 
             </section>
 
@@ -3536,6 +3644,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                     Your Tables
                 </h2>
 
+                <div id="tableFilterSlot">
                 <fieldset class="invitation-export-filter" id="seatingListFilters">
                     <legend>Seating list &amp; report filters</legend>
                     <div class="guest-filter-fields">
@@ -3575,9 +3684,10 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                     <div class="invitation-download-actions">
                         <button class="button secondary" id="downloadTablesCsvButton" type="button">Download Tables CSV</button>
                     </div>
-                    <p class="invitation-export-note">Downloads include seated guests matching these filters. The PDF button is on the Seating Plan page. The map and print buttons use the full seating plan.</p>
+                    <p class="invitation-export-note">These filters apply to Your Tables and both downloads. The map and printed charts always show the full plan.</p>
                     <div id="seatingListStatus" class="status hidden" role="status"></div>
                 </fieldset>
+                </div>
 
                 <div
                     class="guest-list"
@@ -4373,6 +4483,12 @@ function openTab(
     }
 
     if (tabName === "budget" && getSecret()) refreshBudget();
+
+    // Move the same controls with their current selections and event handlers.
+    if (tabName === "seating" || tabName === "tables") {
+        const slot = document.getElementById(tabName === "seating" ? "planFilterSlot" : "tableFilterSlot");
+        slot.appendChild(document.getElementById("seatingListFilters"));
+    }
 
     if (
         tabName ===
@@ -7863,6 +7979,99 @@ function repaintSeatingNames(names) {
     renderSelectedTablePanel();
     renderSeatingUnassignedPanel();
 }
+// Capacity and guest names always reflect the whole map, even during a filtered export.
+function highlightPlanTable() {
+    for (const row of rosterEl('planTableRows').children) {
+        row.classList.toggle('current', row.dataset.tableId === String(selectedSeatingTableId));
+    }
+}
+
+// Search the full plan independently of the PDF filters. Keep tablemates visible.
+function renderPlanTableOverview() {
+    const root = rosterEl('planTableRows');
+    const tables = actualSeatingTables().sort((a,b) =>
+        a.name.localeCompare(b.name, 'en', {numeric:true, sensitivity:'base'}));
+    const normalise = value => String(value).trim().toLocaleLowerCase().replace(/\s+/g,' ');
+    const query = normalise(rosterEl('planGuestSearch').value);
+    rosterEl('planClearSearch').hidden = !query;
+    const rows = [];
+    let available=0, full=0, people=0;
+    for (const table of tables) {
+        const entries = printableGuestsForTable(table,seatingNames,false);
+        const matches = entry => normalise(entry.name).includes(query);
+        if (query && !normalise(table.name).includes(query) && !entries.some(matches)) continue;
+        const count = status => entries.reduce((n,e)=>n+(e.status===status ? e.people : 0),0);
+        const yes = count('Accepted'), pending = count('Pending');
+        const capacity = Number(table.capacity);
+        const seated = Number(table.assignedPeople ?? (yes + pending));
+        const free = capacity - seated;
+        available += Math.max(free,0);
+        people += seated;
+        if (free<=0) full++;
+
+        const card = budgetNode('article','','plan-table-entry');
+        card.dataset.tableId = String(table.id);
+        card.setAttribute('aria-label',table.name);
+        const header = budgetNode('div','','directory-head');
+        const title = budgetNode('div','','directory-heading');
+        title.append(budgetNode('h4',table.name),budgetNode('span',seated+' / '+capacity+' seated','directory-load'));
+        header.append(title,budgetNode('p',yes+' confirmed · '+pending+' pending','directory-counts'));
+        card.append(header);
+
+        const list = budgetNode('ul','','directory-list');
+        for (const entry of entries) {
+            const li = budgetNode('li','',entry.status==='Pending'?'awaiting':'confirmed');
+            if (query && matches(entry)) li.classList.add('match');
+            const party = entry.people>1 ? entry.people+' people' : '';
+            const status = entry.status==='Pending'?'Pending':'Confirmed';
+            li.title = status;
+            li.setAttribute('aria-label',[entry.name,party,status].filter(Boolean).join(', '));
+            li.append(budgetNode('span',entry.name));
+            if (party) li.append(budgetNode('small',party));
+            list.append(li);
+        }
+        card.append(entries.length ? list : budgetNode('p','No guests assigned.','directory-empty'));
+
+        const footer = budgetNode('div','','directory-footer');
+        const badge = budgetNode('span',free<0 ? (-free)+' over capacity' : free===0 ? 'Full' :
+            free+(free===1?' seat free':' seats free'),'directory-badge'+(free<0?' over':free===0?' full':''));
+        const show = budgetNode('button','View on map','directory-action');
+        show.type='button';
+        show.setAttribute('aria-label','View '+table.name+' on map');
+        show.addEventListener('click',()=>{
+            selectedSeatingTableId=table.id;
+            renderSeatingPlanner();
+            const marker = rosterEl('seatingFloorplan').querySelector('.table-marker.selected');
+            if (marker) marker.focus({preventScroll:true});
+            rosterEl('planMap').scrollIntoView({block:'start'});
+        });
+        footer.append(badge,show);
+        card.append(footer);
+        rows.push(card);
+    }
+    root.replaceChildren(...rows);
+    if (!rows.length) root.append(budgetNode('p',query?'No matching guests or tables.':'Add a table in the Tables tab to get started.'));
+    const label = rows.length+(rows.length===1?' table':' tables');
+    rosterEl('planTableTotals').textContent = query
+        ? label+' found · Showing everyone at each matching table'
+        : label+' · '+people+' seated · '+full+' full · '+available+(available===1?' seat free':' seats free');
+    highlightPlanTable();
+}
+rosterEl('planGuestSearch').addEventListener('input',renderPlanTableOverview);
+rosterEl('planClearSearch').addEventListener('click',()=>{
+    rosterEl('planGuestSearch').value='';
+    renderPlanTableOverview();
+    rosterEl('planGuestSearch').focus({preventScroll:true});
+});
+rosterEl('planGuestsLink').addEventListener('click',()=>{
+    rosterEl('planGuestsTitle').focus({preventScroll:true});
+    rosterEl('planTableOverview').scrollIntoView({block:'start'});
+});
+rosterEl('planTopLink').addEventListener('click',()=>{
+    rosterEl('planGuestsLink').focus({preventScroll:true});
+    rosterEl('planTop').scrollIntoView({block:'start'});
+});
+
 function refreshTableChoices() {
     const select=rosterEl('seatingTableFilter');
     const previous=select.value;
@@ -7907,7 +8116,7 @@ function setSeatingCategories(checked) {
 }
 function refreshSeatingFilterResults() {
     hideStatus(rosterEl('seatingListStatus'));
-    renderTables();
+    renderTableList();
 }
 function resetSeatingFilters() {
     rosterEl('tableSearch').value='';
@@ -7916,10 +8125,15 @@ function resetSeatingFilters() {
     setSeatingCategories(true);
     hideStatus(rosterEl('seatingListStatus'));
 }
+rosterEl('seatingFiltersToggle').addEventListener('click', () => {
+    const slot = rosterEl('planFilterSlot');
+    slot.hidden = !slot.hidden;
+    rosterEl('seatingFiltersToggle').setAttribute('aria-expanded', String(!slot.hidden));
+});
 rosterEl('seatingListFilters').addEventListener('change',refreshSeatingFilterResults);
 rosterEl('seatingAllCategories').onclick=()=>{setSeatingCategories(true);refreshSeatingFilterResults();};
 rosterEl('seatingClearCategories').onclick=()=>{setSeatingCategories(false);refreshSeatingFilterResults();};
-rosterEl('seatingResetFilters').onclick=()=>{resetSeatingFilters();renderTables();};
+rosterEl('seatingResetFilters').onclick=()=>{resetSeatingFilters();renderTableList();};
 
 let rosterFields = [], rosterBusy = false, rosterRequest = 0;
 const rosterLines = value => value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -8212,20 +8426,26 @@ function drawSeatingList(groups,view,drawing) {
         y+=24;
     }
     start();
-    for(const {table,entries} of groups) {
+    const tableGap = 18;
+    const headingHeight = 30;
+    for(const [groupIndex,{table,entries}] of groups.entries()) {
         const people=entries.reduce((sum,e)=>sum+e.people,0);
         const heading=continued=>{
-            write(table.name+(continued?' (continued)':''),left+8,y+19,13,'label',gold,'left',390);
-            write(people+(people===1?' guest':' guests'),right-8,y+19,11,'body',muted,'right');
-            line(y+26);
-            y+=27;
+            fill(left,y,span,headingHeight,'f6efdf');
+            fill(left,y,2.5,headingHeight,'b89755');
+            write(table.name+(continued?' (continued)':''),left+9,y+20,13,'label',gold,'left',390);
+            write(people+(people===1?' guest':' guests'),right-8,y+20,11,'body',muted,'right');
+            y+=headingHeight;
         };
         entries.forEach((e,i)=>{
             const lines=wrap(e.name,274,12.5);
             const height=12+lines.length*16;
-            const changed=y+height+(i===0?27:0)>bottom;
-            if(changed)start();
-            if(!i||changed)heading(i>0);
+            // Reserve the space before a new table only when it stays on this page.
+            const gap = i===0 && groupIndex>0 ? tableGap : 0;
+            const changed = y + gap + (i===0 ? headingHeight : 0) + height > bottom;
+            if (changed) start();
+            else y += gap;
+            if (!i || changed) heading(i>0);
             if(i%2)fill(left,y,span,height,'faf6ee');
             lines.forEach((s,j)=>write(s,left+8,y+18+16*j,12.5,'body',ink,'left',274));
             write(e.category,329,y+18,11,'body',muted,'left',80);
@@ -8555,6 +8775,7 @@ function renderSeatingPlanner() {
 
 
     ensureSelectedSeatingTable();
+    highlightPlanTable();
     renderSeatingMapCounters();
 
     floorplan.style.backgroundImage = `url(${FLOORPLAN_IMAGE})`;
@@ -9511,6 +9732,11 @@ function adjustTableLayout(
 }
 
 function renderTables() {
+    renderPlanTableOverview();
+    renderTableList();
+}
+
+function renderTableList() {
 
     const list =
         document
@@ -9540,6 +9766,11 @@ function renderTables() {
     const totalTables=tables.filter(g=>Number(g.table.capacity)>0).length;
     count.textContent=totalTables+' table'+(totalTables===1?'':'s');
     rosterEl('seatingPeople').textContent=view.totals.people+' seated · '+view.totals.Accepted+' confirmed · '+view.totals.Pending+' pending';
+    const {people, tables: filledTables} = view.totals;
+    const scope = view.filtered ? 'Filtered list' : 'Full list';
+    rosterEl('seatingPdfSummary').textContent = people
+        ? scope + ' · ' + filledTables + (filledTables===1?' table':' tables') + ' · ' + people + (people===1?' guest':' guests')
+        : view.filtered ? 'No seated guests match. Change or reset the filters.' : 'No guests seated yet.';
     rosterEl('downloadSeatingPdf').disabled=rosterEl('downloadTablesCsvButton').disabled=
         rosterExportBusy || !view.totals.people;
 
@@ -11889,6 +12120,11 @@ function logout() {
     seatingNamesVersion++;
     seatingNames=new Map();
     resetSeatingFilters();
+    rosterEl('planGuestSearch').value='';
+    rosterEl('planTableRows').replaceChildren();
+    rosterEl('planTableTotals').textContent='';
+    rosterEl('planFilterSlot').hidden=true;
+    rosterEl('seatingFiltersToggle').setAttribute('aria-expanded','false');
     hideStatus(rosterEl('seatingNameWarning'));
     closeRoster(true);
     rosterEl('seatingPrintRoot').replaceChildren();
