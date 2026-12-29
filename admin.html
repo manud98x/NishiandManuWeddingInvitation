@@ -3396,10 +3396,12 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                                 <button class="button" id="editPrintNames" type="button">Edit Seating Names</button>
                                 <button class="button secondary" id="printGuestList" type="button">Print Guest List</button>
                                 <button class="button secondary" id="printSeatingPlanButton" type="button">Print Floor Plan</button>
+                                <button class="button" id="downloadSeatingPdf" type="button">Download Seating List (PDF)</button>
                             </div>
 
                         </div>
 
+                        <p class="invitation-export-note">Seating List PDF uses the filters selected in Your Tables.</p>
                         <div id="seatingNameWarning" class="status hidden" role="status"></div>
                         <div id="printNamesResult" class="status hidden" role="status"></div>
                         <div class="seating-publish-banner private" id="seatingPublishBanner">
@@ -3571,10 +3573,9 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                         <div id="tableCount"></div><div id="seatingPeople"></div>
                     </div>
                     <div class="invitation-download-actions">
-                        <button class="button" id="downloadSeatingPdf" type="button">Download Seating List (PDF)</button>
                         <button class="button secondary" id="downloadTablesCsvButton" type="button">Download Tables CSV</button>
                     </div>
-                    <p class="invitation-export-note">Downloads include seated guests matching these filters. The map and print buttons use the full seating plan.</p>
+                    <p class="invitation-export-note">Downloads include seated guests matching these filters. The PDF button is on the Seating Plan page. The map and print buttons use the full seating plan.</p>
                     <div id="seatingListStatus" class="status hidden" role="status"></div>
                 </fieldset>
 
@@ -8172,11 +8173,11 @@ function printableGuestsForTable(table, names=seatingNames, strict=true) {
 }
 
 let rosterExportBusy=false;
-async function withSeatingRoster(output,filtered=false) {
+async function withSeatingRoster(output,filtered=false,statusId=null) {
     if(!getSecret() || rosterExportBusy)return;
     rosterExportBusy=true;
     const session=budgetSession;
-    const status=rosterEl(filtered?'seatingListStatus':'printNamesResult');
+    const status=rosterEl(statusId || (filtered?'seatingListStatus':'printNamesResult'));
     const buttons=['printSeatingPlanButton','printGuestList','downloadTablesCsvButton','downloadSeatingPdf','editPrintNames'].map(rosterEl);
     buttons.forEach(b=>b.disabled=true);
     showStatus(status,'Preparing seating list…');
@@ -8223,7 +8224,7 @@ function downloadSeatingList() {
         link.click();
         link.remove();
         setTimeout(()=>URL.revokeObjectURL(url),60000);
-    },true);
+    },true,'printNamesResult');
 }
 rosterEl('downloadSeatingPdf').addEventListener('click',downloadSeatingList);
 
