@@ -4438,6 +4438,7 @@ async function loadInvitations() {
     renderInvitations();
     renderRsvpManagerOptions();
     renderRsvpRows();
+    renderSeatingAttendance();
 
 }
 
@@ -4843,33 +4844,7 @@ function renderOverview() {
                 0
             );
 
-    const allocatedPeople =
-        seatingTables
-            .reduce(
-                (
-                    total,
-                    table
-                ) =>
-                    total +
-                    Number(
-                        table.assignedPeople ||
-                        0
-                    ),
-                0
-            );
-
-    const totalAttendingPeople =
-        rsvpSummaryData
-            .attendingPeople || 0;
-
-
-    const unallocatedPeople =
-        Math.max(
-            0,
-            totalAttendingPeople -
-            allocatedPeople
-        );
-
+    renderSeatingAttendance();
 
     document
         .getElementById(
@@ -4877,22 +4852,6 @@ function renderOverview() {
         )
         .textContent =
         actualSeatingTableCount();
-
-
-    document
-        .getElementById(
-            "overviewAllocated"
-        )
-        .textContent =
-        allocatedPeople;
-
-
-    document
-        .getElementById(
-            "overviewUnallocated"
-        )
-        .textContent =
-        unallocatedPeople;
 
 
     document
@@ -7673,32 +7632,25 @@ function tableTransform(
 }
 
 
+// Use the whole invitation list, independent of search and report filters.
+function seatingAttendance() {
+    const projected = totalGuestCount();
+    const assigned = actualSeatingTables().reduce(
+        (total, table) => total + (Number(table.assignedPeople) || 0), 0
+    );
+    return { projected, assigned, unassigned: Math.max(0, projected - assigned) };
+}
+
+function renderSeatingAttendance() {
+    const { assigned, unassigned } = seatingAttendance();
+    document.getElementById("overviewAllocated").textContent = assigned;
+    document.getElementById("overviewUnallocated").textContent = unassigned;
+    document.getElementById("seatingMapAssignedCount").textContent = assigned;
+    document.getElementById("seatingMapUnassignedCount").textContent = unassigned;
+}
+
 function renderSeatingMapCounters() {
-
-    const allocated =
-        seatingTables.reduce(
-            (
-                total,
-                table
-            ) =>
-                total +
-                Number(
-                    table.assignedPeople ||
-                    0
-                ),
-            0
-        );
-
-    const attending =
-        rsvpSummaryData.attendingPeople ||
-        0;
-
-    const unassigned =
-        Math.max(
-            0,
-            attending -
-            allocated
-        );
+    renderSeatingAttendance();
 
     const totalCapacity =
         actualSeatingTables()
@@ -7719,16 +7671,6 @@ function renderSeatingMapCounters() {
     const tableCountEl =
         document.getElementById(
             "seatingMapTableCount"
-        );
-
-    const assignedCountEl =
-        document.getElementById(
-            "seatingMapAssignedCount"
-        );
-
-    const unassignedCountEl =
-        document.getElementById(
-            "seatingMapUnassignedCount"
         );
 
     const capacityCountEl =
@@ -7781,8 +7723,6 @@ function renderSeatingMapCounters() {
         tableCountEl.textContent =
             actualSeatingTableCount();
     }
-    if (assignedCountEl) assignedCountEl.textContent = allocated;
-    if (unassignedCountEl) unassignedCountEl.textContent = unassigned;
     if (capacityCountEl) capacityCountEl.textContent = totalCapacity;
 
     if (statusEl) {
@@ -9399,31 +9339,12 @@ async function setSeatingPublished(
         published
     ) {
 
-        const allocatedPeople =
-            seatingTables.reduce(
-                (total, table) =>
-                    total +
-                    Number(table.assignedPeople || 0),
-                0
-            );
-
-        const attendingPeople =
-            Number(
-                rsvpSummaryData.attendingPeople ||
-                0
-            );
-
-        const unassignedPeople =
-            Math.max(
-                0,
-                attendingPeople -
-                allocatedPeople
-            );
-
-        const confirmed =
-            confirm(
-                `Publish the current table assignments to guest invitations?\n\n${allocatedPeople} attending people are currently seated.${unassignedPeople > 0 ? `\n${unassignedPeople} attending people are still unassigned and will continue to see the waiting message.` : "\nEveryone attending is currently assigned."}\n\nGuests with assigned tables will be able to see their table immediately.`
-            );
+        const { projected, assigned, unassigned } = seatingAttendance();
+        const confirmed = confirm(
+            `Publish the current table assignments to guest invitations?\n\n` +
+            `Projected guests: ${projected}\nPeople seated: ${assigned}\nStill unassigned: ${unassigned}\n\n` +
+            "Guests can see their assigned table once they RSVP Yes."
+        );
 
         if (
             !confirmed
@@ -12400,7 +12321,14 @@ document
     )
     .addEventListener(
         "click",
-        loadSeating
+        async () => {
+            try {
+                await loadEverything();
+                renderTables();
+            } catch (error) {
+                alert(error.message);
+            }
+        }
     );
 
 
