@@ -2630,6 +2630,49 @@ code {
     #statementPrintRoot svg + svg { break-before: page; page-break-before: always; }
 }
 
+.seating-map-toolbar .seating-map-buttons { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#rosterEditor {
+    width:min(760px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;
+    padding:0;border:1px solid #dac79d;border-radius:14px;color:#43392e;
+    background:#fffdf9;box-shadow:0 20px 80px #30221633;
+}
+#rosterEditor::backdrop {background:#261d1590;}
+body:has(#rosterEditor[open]) { overflow:hidden; }
+.roster-shell {display:flex;flex-direction:column;max-height:93vh;max-height:93dvh;}
+.roster-header,.roster-footer {padding:16px 22px;}
+.roster-header {border-bottom:1px solid #e3d5b8;}
+.roster-bar {display:flex;align-items:center;justify-content:space-between;gap:14px;}
+#rosterTitle {font:500 23px "Playfair Display",Georgia,serif;margin:0;color:#785821;}
+#rosterClose {border:0;color:#70552a;background:none;cursor:pointer;font-size:28px;width:38px;height:38px;}
+.roster-header p,#rosterMessage,.roster-item small,.roster-empty {font:14px/1.45 system-ui,sans-serif;color:#6c5a4a;}
+.roster-header p {margin:6px 0 14px;}
+.roster-filters,.roster-item {display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;}
+#rosterEditor :is(textarea,input,select) {font:16px/1.35 system-ui,sans-serif;width:100%;min-width:0;padding:10px;border:1px solid #d9cba9;border-radius:6px;color:#40362d;background:white;min-height:44px;}
+#rosterEditor textarea {display:block;resize:vertical;max-height:200px;}
+#rosterEditor :is(input,textarea,select):focus {outline:2px solid #9d7525;outline-offset:1px;}
+#rosterRows {overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:0 22px;}
+.roster-item {padding:14px 0;border-bottom:1px solid #e7ddcb;overflow-wrap:anywhere;}
+.roster-item[hidden],.roster-empty[hidden]{display:none;}
+.roster-item strong,.roster-item small {display:block;}
+.roster-item strong {font-size:21px;}
+.roster-item small {font-size:13px;}
+.roster-reset {font:13px system-ui,sans-serif;cursor:pointer;color:#80601e;border:none;background:transparent;text-decoration:underline;padding:6px 0;}
+.roster-reset:disabled {display:none;}
+.roster-footer {border-top:1px solid #e3d5b8;background:#faf5eb;}
+#rosterMessage {margin-bottom:10px;}
+#rosterMessage.error {color:#952817;}
+.print-table-guest {overflow-wrap:anywhere;}
+@media(max-width:600px) {
+    .seating-map-toolbar .seating-map-buttons {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
+    .roster-header,.roster-footer {padding:9px 13px;}
+    #rosterRows {padding:0 13px;}
+    .roster-item {grid-template-columns:1fr;gap:6px;}
+    .roster-filters {gap:7px;}
+    .roster-header p,#rosterMessage {font-size:12px;}
+    #rosterEditor .button-row {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-height:490px) { .roster-shell {display:block;overflow:auto;} #rosterRows{overflow:visible;} }
+@media print { .print-roster-page.guest-copy .print-table-guest {font-size:10pt;} }
 </style>
 </head>
 
@@ -3371,11 +3414,14 @@ code {
                                 <button class="button secondary" id="toggleLayoutModeButton" type="button">Enable Layout Editing</button>
                                 <button class="button secondary" id="publishSeatingButton" type="button">Publish Seating</button>
                                 <button class="button secondary" id="refreshSeatingMapButton" type="button">Refresh Map</button>
+                                <button class="button" id="editPrintNames" type="button">Edit Print Names</button>
+                                <button class="button secondary" id="printGuestList" type="button">Print Guest List</button>
                                 <button class="button secondary" id="printSeatingPlanButton" type="button">Print Floor Plan</button>
                             </div>
 
                         </div>
 
+                        <div id="printNamesResult" class="status hidden" role="status"></div>
                         <div class="seating-publish-banner private" id="seatingPublishBanner">
                             <div>
                                 <div class="seating-publish-badge" id="seatingPublishBadge">PRIVATE</div>
@@ -3646,6 +3692,30 @@ code {
     </div>
 
 </div>
+
+<dialog id="rosterEditor" aria-labelledby="rosterTitle">
+    <div class="roster-shell">
+        <div class="roster-header">
+            <div class="roster-bar">
+                <h2 id="rosterTitle">Edit print names</h2>
+                <button type="button" id="rosterClose" aria-label="Close print names">×</button>
+            </div>
+            <p>For the printed table list and seating CSV only. Enter one household label or one name per line for everyone in the party. Leave blank to use the original.</p>
+            <div class="roster-filters">
+                <input type="search" id="rosterSearch" aria-label="Find guest" placeholder="Find a guest or household" autocomplete="off">
+                <select id="rosterFilter" aria-label="Filter by table"></select>
+            </div>
+        </div>
+        <div id="rosterRows"></div>
+        <div class="roster-footer">
+            <div id="rosterMessage" role="status"></div>
+            <div class="button-row">
+                <button class="button secondary" id="rosterCancel" type="button">Cancel</button>
+                <button class="button" id="rosterSave" type="button" disabled>Save names</button>
+            </div>
+        </div>
+    </div>
+</dialog>
 
 <div id="statementPrintRoot" aria-hidden="true"></div>
 <div id="seatingPrintRoot" class="seating-print-root" aria-hidden="true"></div>
@@ -7885,102 +7955,231 @@ function renderSeatingMapCounters() {
 
 
 
-function printableGuestsForTable(
-    table
-) {
+// Only the seating printouts and seating CSV consume these optional names.
+const printNameApi = '/.netlify/functions/admin-print-names';
+const rosterEl = id => document.getElementById(id);
+const rosterDialog = rosterEl('rosterEditor');
+const rosterKey = (code,seat) => JSON.stringify([code,seat]);
+let rosterFields = [], rosterBusy = false, rosterRequest = 0;
+const rosterLines = value => value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+const sameNames = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+const hasRosterEdits = () => rosterFields.some(f=>!sameNames(f.previous,rosterLines(f.input.value)));
 
-    const entries =
-        [];
-
-
-    const assignedCodes =
-        Array.isArray(
-            table?.assignedCodes
-        )
-            ? table.assignedCodes
-            : [];
-
-
-    assignedCodes.forEach(
-        invitationCode => {
-
-            const guest =
-                guestByCode(
-                    invitationCode
-                );
-
-
-            if (
-                !guest
-            ) {
-
-                return;
-
-            }
-
-
-            const count =
-                Number(
-                    guest.guestCount
-                ) || 0;
-
-
-            entries.push(
-                {
-                    name:
-                        guest.guestName,
-
-                    note:
-                        guest.rsvpStatus ===
-                            "pending"
-                            ? `${guest.guestCount} invited · Awaiting RSVP`
-                            : (
-                                guest.rsvpStatus ===
-                                    "declined"
-                                    ? "Declined"
-                                    : (
-                                        count > 1
-                                            ? `${count} people`
-                                            : ""
-                                    )
-                            )
-                }
-            );
-
-        }
-    );
-
-
-    const splitSeats =
-        Array.isArray(
-            table?.assignedSeats
-        )
-            ? table.assignedSeats
-            : [];
-
-
-    splitSeats.forEach(
-        seat => {
-
-            entries.push(
-                {
-                    name:
-                        seat.name ||
-                        "Guest",
-
-                    note:
-                        ""
-                }
-            );
-
-        }
-    );
-
-
-    return entries;
-
+function rosterMap(result) {
+    if (!Array.isArray(result.entries)) throw new Error('Check that admin-print-names.js is deployed.');
+    return new Map(result.entries.map(row=>[rosterKey(row.code,row.seat),row.names]));
 }
 
+function rosterMessage(text,error=false) {
+    const el=rosterEl('rosterMessage');
+    el.classList.toggle('error',error);
+    el.textContent=text;
+}
+
+function rosterStatus() {
+    if(rosterBusy)return;
+    const visible=rosterFields.filter(f=>!f.row.hidden).length;
+    const edited=rosterFields.filter(f=>!sameNames(f.previous,rosterLines(f.input.value))).length;
+    rosterEl('rosterSave').disabled=!edited;
+    rosterMessage(visible+' of '+rosterFields.length+' entries'+(edited?' · '+edited+' unsaved':''));
+}
+
+function filterRoster() {
+    const query=rosterEl('rosterSearch').value.trim().toLowerCase();
+    const table=rosterEl('rosterFilter').value;
+    for(const f of rosterFields) {
+        f.row.hidden=Boolean((table && f.table!==table) ||
+            (query && !(f.search+' '+f.input.value).toLowerCase().includes(query)));
+    }
+    if(!rosterEl('rosterEmpty'))return;
+    rosterEl('rosterEmpty').hidden=rosterFields.some(f=>!f.row.hidden);
+    rosterStatus();
+}
+
+function rosterFieldList(names) {
+    const tables=actualSeatingTables();
+    const labels=new Map(tables.map(t=>[t.id,t.name]));
+    const items=[];
+    for(const guest of attendingGuests) {
+        if(guest.rsvpStatus==='declined')continue;
+        const split=splitSeatsForGuest(guest);
+        for(const seat of (guest.splitSeating?split:[null])) {
+            const code=guest.invitationCode, seatId=seat?seat.id:null;
+            const tableId=seat?seat.tableId:guest.tableId;
+            const table=labels.get(tableId)||'Unassigned';
+            const original=seat?seat.name||'Guest':guest.guestName;
+            const count=seat?1:Math.max(1,Number(guest.guestCount)||1);
+            const detail=[table,seat?'Split · '+guest.guestName:count+' '+(count===1?'person':'people')];
+            if(guest.rsvpStatus==='pending')detail.push('Awaiting RSVP');
+            const previous=names.get(rosterKey(code,seatId))||[];
+            const stale=previous.length>1 && previous.length!==count;
+            if(stale)detail.push('Count changed. Update or reset names.');
+            const row=budgetNode('div','','roster-item');
+            const label=budgetNode('label','');
+            const input=document.createElement(count===1&&!stale?'input':'textarea');
+            input.id='printNameField'+items.length;
+            label.htmlFor=input.id;
+            label.append(budgetNode('strong',original),budgetNode('small',detail.join(' · ')));
+            input.value=previous.join('\n');
+            input.autocomplete='off';
+            input.placeholder=original;
+            if(input.tagName==='TEXTAREA') input.rows=Math.min(4,Math.max(count,previous.length));
+            else input.maxLength=150;
+            const edit=budgetNode('div','');
+            const reset=budgetNode('button','Use original','roster-reset');
+            reset.type='button';
+            reset.disabled=!input.value;
+            reset.onclick=()=>{input.value='';reset.disabled=true;input.focus();rosterStatus();};
+            input.oninput=()=>{reset.disabled=!input.value;rosterStatus();};
+            edit.append(input,reset);
+            row.append(label,edit);
+            items.push({row,input,reset,code,seat:seatId,previous,count,table:tableId?'table:'+tableId:'none',
+                search:original+' '+detail.join(' '),stale});
+        }
+    }
+    rosterFields=items;
+    const filter=rosterEl('rosterFilter');
+    filter.replaceChildren(new Option('All tables',''),...tables.map(t=>new Option(t.name,'table:'+t.id)),
+        new Option('Unassigned','none'));
+    const empty=budgetNode('p',items.length?'No matching guests.':'No guests available.','roster-empty');
+    empty.id='rosterEmpty';
+    rosterEl('rosterRows').replaceChildren(...items.map(f=>f.row),empty);
+    rosterEl('rosterSearch').value='';
+    filterRoster();
+}
+
+function closeRoster(force=false) {
+    if(!force && (rosterBusy || (hasRosterEdits() && !confirm('Discard unsaved print names?'))))return;
+    rosterRequest++;
+    rosterBusy=false;
+    if(rosterDialog.open)rosterDialog.close();
+    rosterFields=[];
+    rosterEl('rosterRows').replaceChildren();
+    rosterEl('rosterFilter').replaceChildren();
+    rosterEl('rosterSearch').value='';
+    rosterEl('rosterSave').disabled=true;
+    rosterMessage('');
+}
+
+async function openRoster() {
+    if(!getSecret() || rosterDialog.open)return;
+    const serial=++rosterRequest;
+    rosterDialog.showModal();
+    rosterMessage('Loading guests and print names…');
+    try {
+        const [data]=await Promise.all([apiRequest(printNameApi),loadSeating()]);
+        if(serial!==rosterRequest || !getSecret())return;
+        rosterFieldList(rosterMap(data));
+        rosterEl('rosterSearch').focus();
+    } catch(error) {
+        if(serial===rosterRequest)rosterMessage('Could not load print names. '+error.message+' Check the seating and print names functions.',true);
+    }
+}
+
+async function saveRoster() {
+    if(rosterBusy || !getSecret())return;
+    const changes=[];
+    for(const f of rosterFields) {
+        const names=rosterLines(f.input.value);
+        if(sameNames(names,f.previous) && !f.stale)continue;
+        if((names.length>1 && names.length!==f.count) || names.some(n=>n.length>150)) {
+            rosterEl('rosterSearch').value='';
+            rosterEl('rosterFilter').value='';
+            filterRoster();
+            f.input.focus();
+            rosterMessage('Use up to 150 characters per name. '+(f.count===1?'Enter one name.':'Enter one label or exactly '+f.count+' names, one per line.')+' Leave blank to reset.',true);
+            return;
+        }
+        changes.push({code:f.code,seat:f.seat,previous:f.previous,names});
+    }
+    if(!changes.length)return;
+    const serial=rosterRequest;
+    rosterBusy=true;
+    rosterEl('rosterSave').disabled=true;
+    for(const f of rosterFields) { f.input.readOnly=true; f.reset.disabled=true; }
+    rosterMessage('Saving print names…');
+    try {
+        rosterMap(await apiRequest(printNameApi,{method:'POST',body:JSON.stringify({changes})}));
+        if(serial!==rosterRequest)return;
+        closeRoster(true);
+        showStatus(rosterEl('printNamesResult'),'Print names saved. Your invitations and seating assignments are unchanged.');
+    } catch(error) {
+        if(serial!==rosterRequest)return;
+        rosterBusy=false;
+        for(const f of rosterFields) { f.input.readOnly=false; f.reset.disabled=!f.input.value; }
+        rosterEl('rosterSave').disabled=false;
+        rosterMessage(error.message+' Your edits are still here.',true);
+    }
+}
+
+rosterEl('editPrintNames').addEventListener('click',openRoster);
+rosterEl('rosterClose').onclick=rosterEl('rosterCancel').onclick=()=>closeRoster();
+rosterDialog.addEventListener('cancel',event=>{event.preventDefault();closeRoster();});
+rosterEl('rosterSave').onclick=saveRoster;
+rosterEl('rosterSearch').oninput=filterRoster;
+rosterEl('rosterFilter').onchange=filterRoster;
+
+function printableGuestsForTable(table, names=new Map()) {
+    const entries=[];
+    for(const code of table.assignedCodes||[]) {
+        const guest=guestByCode(code);
+        if(!guest || guest.rsvpStatus==='declined')continue;
+        const count=Math.max(1,Number(guest.guestCount)||1);
+        const custom=names.get(rosterKey(code,null))||[];
+        if(custom.length>1 && custom.length!==count)
+            throw new Error('The guest count changed for '+guest.guestName+'. Update or reset the print names before exporting.');
+        const individual=custom.length>1;
+        for(const name of (custom.length?custom:[guest.guestName])) {
+            const people=individual?1:count;
+            const note=guest.rsvpStatus==='pending'
+                ? people+' invited · Awaiting RSVP'
+                : people>1?people+' people':'';
+            entries.push({name,people,note,household:guest.guestName});
+        }
+    }
+    for(const seat of table.assignedSeats||[]) {
+        const guest=guestByCode(seat.invitationCode);
+        if(!guest || guest.rsvpStatus==='declined')continue;
+        const custom=names.get(rosterKey(seat.invitationCode,seat.seatId??seat.id));
+        entries.push({name:custom?.[0]||seat.name||'Guest',people:1,household:guest.guestName,
+            note:guest.rsvpStatus==='pending'?'Awaiting RSVP':''});
+    }
+    return entries;
+}
+
+let rosterExportBusy=false;
+async function withSeatingRoster(output) {
+    if(!getSecret() || rosterExportBusy)return;
+    rosterExportBusy=true;
+    const session=budgetSession;
+    const status=rosterEl('printNamesResult');
+    const buttons=['printSeatingPlanButton','printGuestList','downloadTablesCsvButton','editPrintNames'].map(rosterEl);
+    buttons.forEach(b=>b.disabled=true);
+    showStatus(status,'Preparing seating list…');
+    try {
+        let names;
+        try {
+            names=rosterMap(await apiRequest(printNameApi));
+        } catch(error) {
+            if(session!==budgetSession || !getSecret())return;
+            if(error.status===401 || error.status===403)throw error;
+            if(!confirm('Saved print names could not be loaded. Continue with original names only?')) {
+                showStatus(status,'Export cancelled. Check the print names function and retry.','error');
+                return;
+            }
+            names=new Map();
+        }
+        if(session!==budgetSession || !getSecret())return;
+        const roster=actualSeatingTables().map(table=>({table,entries:printableGuestsForTable(table,names)}));
+        hideStatus(status);
+        await output(roster,session);
+    } catch(error) {
+        if(session===budgetSession)showStatus(status,error.message,'error');
+    } finally {
+        rosterExportBusy=false;
+        buttons.forEach(b=>b.disabled=false);
+    }
+}
 
 
 function buildPrintableFloorplan(
@@ -8157,9 +8356,7 @@ function buildPrintableFloorplan(
 
 
 
-function buildPrintableTableRoster(
-    container
-) {
+function buildPrintableTableRoster(container, roster, guestCopy=false) {
 
     const page =
         document.createElement(
@@ -8167,7 +8364,7 @@ function buildPrintableTableRoster(
         );
 
     page.className =
-        "print-page print-roster-page";
+        "print-page print-roster-page" + (guestCopy ? " guest-copy" : "");
 
 
     const kicker =
@@ -8191,7 +8388,7 @@ function buildPrintableTableRoster(
         "print-title";
 
     title.textContent =
-        "Table Guest List";
+        guestCopy ? "Find Your Table" : "Table Guest List";
 
 
     const subtitle =
@@ -8203,7 +8400,7 @@ function buildPrintableTableRoster(
         "print-subtitle";
 
     subtitle.textContent =
-        "Guest assignments by table";
+        guestCopy ? "" : "Guest assignments by table";
 
 
     const grid =
@@ -8215,10 +8412,8 @@ function buildPrintableTableRoster(
         "print-roster-grid";
 
 
-    actualSeatingTables()
-        .forEach(
-            table => {
-
+    roster.forEach(({table,entries:guestEntries}) => {
+                if(guestCopy && !guestEntries.length)return;
                 const card =
                     document.createElement(
                         "article"
@@ -8305,10 +8500,7 @@ function buildPrintableTableRoster(
                 );
 
 
-                const guestEntries =
-                    printableGuestsForTable(
-                        table
-                    );
+                if(guestCopy)meta.remove();
 
 
                 card.appendChild(
@@ -8372,9 +8564,7 @@ function buildPrintableTableRoster(
                             );
 
 
-                            if (
-                                entry.note
-                            ) {
+                            if (!guestCopy && entry.note) {
 
                                 const note =
                                     document.createElement(
@@ -8426,7 +8616,7 @@ function buildPrintableTableRoster(
         "print-roster-footer";
 
     footer.textContent =
-        "Generated from the current seating plan";
+        guestCopy ? "" : "Generated from the current seating plan";
 
 
     page.append(
@@ -8446,53 +8636,23 @@ function buildPrintableTableRoster(
 
 
 
-async function printSeatingPlan() {
-    clearBudgetPrint();
-
-    const root =
-        document.getElementById(
-            "seatingPrintRoot"
-        );
-
-
-    if (
-        !root
-    ) {
-
-        return;
-
-    }
-
-
-    root.innerHTML =
-        "";
-
-
-    buildPrintableFloorplan(
-        root
-    );
-
-    buildPrintableTableRoster(
-        root
-    );
-
-
-    try {
-
-        await floorplanImagePreload
-            .decode?.();
-
-    } catch {
-
-        // Continue even if decode() is unavailable.
-
-    }
-
-
-    window.print();
-
+function printSeatingPlan(guestCopy=false) {
+    return withSeatingRoster(async (roster,session)=>{
+        if(guestCopy && !roster.some(group=>group.entries.length))
+            throw new Error('Assign guests to a table before printing the guest list.');
+        clearBudgetPrint();
+        const root=rosterEl('seatingPrintRoot');
+        root.replaceChildren();
+        if(!guestCopy)buildPrintableFloorplan(root);
+        buildPrintableTableRoster(root,roster,guestCopy);
+        if(!guestCopy) {
+            try { await floorplanImagePreload.decode?.(); } catch { /* image may already be cached */ }
+        }
+        if(session===budgetSession && getSecret())window.print();
+    });
 }
 
+rosterEl('printGuestList').addEventListener('click',()=>printSeatingPlan(true));
 
 function renderSeatingPlanner() {
 
@@ -11924,81 +12084,28 @@ function downloadRsvpCsv() {
 
 
 function downloadTablesCsv() {
-
-    const rows = [
-        [
-            "Table",
-            "Guest",
-            "Invitation / Household"
-        ]
-    ];
-
-    let seatedPeople = 0;
-
-    seatingTables.forEach(table => {
-
-        const assignedCodes =
-            Array.isArray(table.assignedCodes)
-                ? table.assignedCodes
-                : [];
-
-        assignedCodes.forEach(invitationCode => {
-
-            const guest = guestByCode(invitationCode);
-            if (!guest) return;
-
-            const guestCount = Number(guest.guestCount) || 0;
-
-            for (
-                let personNumber = 1;
-                personNumber <= guestCount;
-                personNumber++
-            ) {
-                rows.push([
-                    table.name,
-                    guest.guestName,
-                    guest.guestName
-                ]);
-                seatedPeople++;
+    return withSeatingRoster(roster=>{
+        const rows=[['Table','Guest','Invitation / Household']];
+        const safe=value=>/^[\s]*[=+@-]/u.test(String(value))?"'"+value:value;
+        for(const {table,entries} of roster) {
+            for(const entry of entries) {
+                for(let i=0;i<entry.people;i++)
+                    rows.push([table.name,entry.name,entry.household].map(safe));
             }
-        });
-
-        const assignedSeats =
-            Array.isArray(table.assignedSeats)
-                ? table.assignedSeats
-                : [];
-
-        assignedSeats.forEach(seat => {
-            const guest = guestByCode(seat.invitationCode);
-            rows.push([
-                table.name,
-                seat.name,
-                guest ? guest.guestName : seat.invitationCode
-            ]);
-            seatedPeople++;
-        });
-
+        }
+        if(rows.length===1)throw new Error('There are no seated guests to export.');
+        downloadCsvFile(rows,'wedding-seating-plan.csv');
     });
-
-    if (seatedPeople === 0) {
-        alert("There are no seated guests to export.");
-        return;
-    }
-
-    downloadCsvFile(
-        rows,
-        "wedding-seating-plan.csv"
-    );
-
 }
-
-
 
 /* =========================
    LOGOUT
 ========================= */
 
 function logout() {
+    closeRoster(true);
+    rosterEl('seatingPrintRoot').replaceChildren();
+    hideStatus(rosterEl('printNamesResult'));
     hideStatus(document.getElementById("invitationExportStatus"));
     setInvitationCategories(true);
     document.getElementById("invitationStatusFilter").value = "both";
@@ -12437,7 +12544,7 @@ document
     )
     .addEventListener(
         "click",
-        printSeatingPlan
+        ()=>printSeatingPlan(false)
     );
 
 
