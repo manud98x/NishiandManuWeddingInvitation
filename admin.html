@@ -2284,142 +2284,116 @@ code {
         color: #826c56;
     }
 
-    .print-roster-page {
-        padding-top: 1mm;
-    }
-
-    .print-roster-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 4mm;
-        align-items: start;
-    }
-
-    .print-table-card {
-        break-inside: avoid;
-        page-break-inside: avoid;
-        box-sizing: border-box;
-        min-height: 76mm;
-        padding: 4mm;
-        border: .3mm solid rgba(166,124,0,.34);
-        border-radius: 2.5mm;
-        background: #fffdf9;
-    }
-
-    .print-table-card-head {
-        display: grid;
-        grid-template-columns: 28mm minmax(0,1fr);
-        gap: 4mm;
-        align-items: center;
-        padding-bottom: 3mm;
-        margin-bottom: 3mm;
-        border-bottom: .25mm solid rgba(166,124,0,.2);
-    }
-
-    .print-table-illustration-wrap {
-        width: 28mm;
-        height: 28mm;
-        display: grid;
-        place-items: center;
-    }
-
-    .print-table-illustration {
-        display: grid;
-        place-items: center;
-        box-sizing: border-box;
-        width: 24mm;
-        height: 24mm;
-        padding: 2mm;
-        border: .6mm solid #b58b31;
-        background: #fff8e9;
-        color: #6d5218;
-        font-family: "Playfair Display", serif;
-        font-size: 8pt;
-        font-weight: 600;
-        line-height: 1.05;
-        text-align: center;
-    }
-
-    .print-table-illustration.round {
-        border-radius: 50%;
-    }
-
-    .print-table-illustration.square {
-        border-radius: 2mm;
-    }
-
-    .print-table-illustration.rectangle {
-        width: 27mm;
-        height: 19mm;
-        border-radius: 2mm;
-    }
-
-    .print-table-illustration.banquet {
-        width: 27mm;
-        height: 13mm;
-        border-radius: 7mm;
-    }
-
-    .print-table-name {
-        margin: 0;
-        font-family: "Playfair Display", serif;
-        font-size: 13pt;
-        font-weight: 600;
-        color: #5b4634;
-    }
-
-    .print-table-meta {
-        margin-top: 1mm;
-        font-family: "Inter", sans-serif;
-        font-size: 7pt;
-        color: #8a7767;
-    }
-
-    .print-table-guest-list {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        columns: 2;
-        column-gap: 5mm;
-    }
-
-    .print-table-guest {
-        break-inside: avoid;
-        margin: 0 0 1.5mm;
-        font-family: "Inter", sans-serif;
-        font-size: 8pt;
-        line-height: 1.25;
-        color: #3f3831;
-    }
-
-    .print-table-guest::before {
-        content: "•";
-        display: inline-block;
-        width: 3mm;
-        color: #b58b31;
-    }
-
-    .print-table-guest-note {
-        color: #8a7767;
-        font-size: 7pt;
-    }
-
-    .print-table-empty {
-        font-family: "Inter", sans-serif;
-        font-size: 8pt;
-        font-style: italic;
-        color: #9a8a7c;
-    }
-
-    .print-roster-footer {
-        margin-top: 4mm;
-        text-align: center;
-        font-family: "Inter", sans-serif;
-        font-size: 6.5pt;
-        color: #9b8b7e;
-    }
 }
 
+/* Measure with the same widths, type and spacing as the landscape printout. */
+@media screen {
+    .seating-print-root.measuring-roster {
+        display:block;
+        visibility:hidden;
+        position:fixed;
+        left:-10000px;
+        top:0;
+        width:277mm;
+        pointer-events:none;
+        -webkit-text-size-adjust:100%;
+        text-size-adjust:100%;
+    }
+    .measuring-roster .print-page:not(.print-roster-page) {display:none;}
+}
+.seating-print-root .print-roster-page {
+    width:275mm;
+    max-width:100%;
+    min-height:0;
+    margin:0 auto;
+    padding:0;
+    background:#fff;
+    font-family:Arial,"Noto Sans Sinhala","Noto Sans Tamil",sans-serif;
+    color:#382f26;
+    -webkit-text-size-adjust:100%;
+    text-size-adjust:100%;
+}
+.roster-page-head {
+    display:grid;
+    grid-template-columns:1fr auto 1fr;
+    align-items:center;
+    border-bottom:.35mm solid #bc9852;
+    padding-bottom:2.2mm;
+    margin-bottom:3mm;
+}
+.roster-page-head h1 {
+    margin:0;
+    font:normal 19pt/1.2 Georgia,"Times New Roman",serif;
+    text-align:center;
+    color:#59452f;
+}
+.roster-signature {font:italic 15pt Georgia,"Times New Roman",serif;color:#88611d;}
+.roster-page-number {text-align:right;color:#76644c;font-size:9pt;}
+.print-roster-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:4mm 5mm;
+    align-items:start;
+}
+.print-table-card {
+    break-inside:avoid;
+    page-break-inside:avoid;
+    min-width:0;
+    padding:2.6mm 4mm 3mm;
+    border:.3mm solid #d7c298;
+    border-radius:2.5mm;
+    background:#fffdf9;
+}
+.print-table-card-head {
+    display:flex;
+    align-items:center;
+    column-gap:0;
+    border-bottom:.22mm solid #dfcead;
+    margin-bottom:1.3mm;
+    padding-bottom:2mm;
+}
+.print-table-illustration {
+    display:grid;
+    place-items:center;
+    flex:none;
+    margin-right:3mm;
+    width:10mm;
+    height:10mm;
+    border:.45mm solid #b08b40;
+    color:#745518;
+    background:#fff6e2;
+    font:600 11pt Georgia,serif;
+    border-radius:1mm;
+}
+.print-table-illustration.round {border-radius:50%;}
+.print-table-illustration.rectangle {width:14mm;height:9mm;}
+.print-table-illustration.banquet {width:17mm;height:8mm;border-radius:5mm;}
+.print-table-name {
+    font:bold 14pt/1.19 Georgia,"Noto Serif Sinhala","Noto Serif Tamil",serif;
+    color:#5b4228;
+    margin:0;
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+.print-table-meta {font-size:8.5pt;color:#77604d;line-height:1.25;}
+.print-table-guest-list {margin:0;padding:0;list-style:none;}
+.print-table-guest {
+    position:relative;
+    padding:.43mm 0 .43mm 4mm;
+    margin:0;
+    font-size:10.5pt;
+    line-height:1.32;
+    white-space:normal;
+    word-break:normal;
+    overflow-wrap:anywhere;
+    hyphens:none;
+    break-inside:avoid;
+    page-break-inside:avoid;
+}
+.guest-copy .print-table-guest {font-size:11.5pt;}
+.print-table-guest::before {content:"•";position:absolute;left:.4mm;color:#a17d33;}
+.print-table-guest-note {font-size:9pt;color:#79624b;}
+.print-table-empty {font-size:10pt;padding:2mm 0;color:#77604d;}
 
 .invited-by-summary { margin: 18px 0; }
 .invited-by-summary table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -2661,7 +2635,6 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
 .roster-footer {border-top:1px solid #e3d5b8;background:#faf5eb;}
 #rosterMessage {margin-bottom:10px;}
 #rosterMessage.error {color:#952817;}
-.print-table-guest {overflow-wrap:anywhere;}
 @media(max-width:600px) {
     .seating-map-toolbar .seating-map-buttons {grid-template-columns:repeat(2,minmax(0,1fr)) !important;}
     .roster-header,.roster-footer {padding:9px 13px;}
@@ -2672,7 +2645,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
     #rosterEditor .button-row {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-height:490px) { .roster-shell {display:block;overflow:auto;} #rosterRows{overflow:visible;} }
-@media print { .print-roster-page.guest-copy .print-table-guest {font-size:10pt;} }
+
 </style>
 </head>
 
@@ -8357,284 +8330,83 @@ function buildPrintableFloorplan(
 
 
 function buildPrintableTableRoster(container, roster, guestCopy=false) {
-
-    const page =
-        document.createElement(
-            "section"
-        );
-
-    page.className =
-        "print-page print-roster-page" + (guestCopy ? " guest-copy" : "");
-
-
-    const kicker =
-        document.createElement(
-            "div"
-        );
-
-    kicker.className =
-        "print-kicker";
-
-    kicker.textContent =
-        "Nishi & Manu";
-
-
-    const title =
-        document.createElement(
-            "h1"
-        );
-
-    title.className =
-        "print-title";
-
-    title.textContent =
-        guestCopy ? "Find Your Table" : "Table Guest List";
-
-
-    const subtitle =
-        document.createElement(
-            "div"
-        );
-
-    subtitle.className =
-        "print-subtitle";
-
-    subtitle.textContent =
-        guestCopy ? "" : "Guest assignments by table";
-
-
-    const grid =
-        document.createElement(
-            "div"
-        );
-
-    grid.className =
-        "print-roster-grid";
-
-
-    roster.forEach(({table,entries:guestEntries}) => {
-                if(guestCopy && !guestEntries.length)return;
-                const card =
-                    document.createElement(
-                        "article"
-                    );
-
-                card.className =
-                    "print-table-card";
-
-
-                const head =
-                    document.createElement(
-                        "div"
-                    );
-
-                head.className =
-                    "print-table-card-head";
-
-
-                const illustrationWrap =
-                    document.createElement(
-                        "div"
-                    );
-
-                illustrationWrap.className =
-                    "print-table-illustration-wrap";
-
-
-                const illustration =
-                    document.createElement(
-                        "div"
-                    );
-
-                illustration.className =
-                    `print-table-illustration ${table.shape || "round"}`;
-
-                illustration.textContent =
-                    table.name;
-
-
-                illustrationWrap.appendChild(
-                    illustration
-                );
-
-
-                const heading =
-                    document.createElement(
-                        "div"
-                    );
-
-
-                const name =
-                    document.createElement(
-                        "h2"
-                    );
-
-                name.className =
-                    "print-table-name";
-
-                name.textContent =
-                    table.name;
-
-
-                const meta =
-                    document.createElement(
-                        "div"
-                    );
-
-                meta.className =
-                    "print-table-meta";
-
-                meta.textContent =
-                    `${table.assignedPeople || 0} seated · capacity ${table.capacity}`;
-
-
-                heading.append(
-                    name,
-                    meta
-                );
-
-
-                head.append(
-                    illustrationWrap,
-                    heading
-                );
-
-
-                if(guestCopy)meta.remove();
-
-
-                card.appendChild(
-                    head
-                );
-
-
-                if (
-                    guestEntries.length === 0
-                ) {
-
-                    const empty =
-                        document.createElement(
-                            "div"
-                        );
-
-                    empty.className =
-                        "print-table-empty";
-
-                    empty.textContent =
-                        "No guests assigned.";
-
-                    card.appendChild(
-                        empty
-                    );
-
-                } else {
-
-                    const list =
-                        document.createElement(
-                            "ul"
-                        );
-
-                    list.className =
-                        "print-table-guest-list";
-
-
-                    guestEntries.forEach(
-                        entry => {
-
-                            const item =
-                                document.createElement(
-                                    "li"
-                                );
-
-                            item.className =
-                                "print-table-guest";
-
-
-                            const guestName =
-                                document.createElement(
-                                    "span"
-                                );
-
-                            guestName.textContent =
-                                entry.name;
-
-
-                            item.appendChild(
-                                guestName
-                            );
-
-
-                            if (!guestCopy && entry.note) {
-
-                                const note =
-                                    document.createElement(
-                                        "span"
-                                    );
-
-                                note.className =
-                                    "print-table-guest-note";
-
-                                note.textContent =
-                                    ` (${entry.note})`;
-
-                                item.appendChild(
-                                    note
-                                );
-
-                            }
-
-
-                            list.appendChild(
-                                item
-                            );
-
-                        }
-                    );
-
-
-                    card.appendChild(
-                        list
-                    );
-
-                }
-
-
-                grid.appendChild(
-                    card
-                );
-
+    // A4 landscape minus 10 mm margins leaves 277 x 190 mm. Leave extra
+    // room for printer rounding. All heights include actual wrapped text.
+    const limit=185*96/25.4;
+    const pages=[];
+    let sheet, grid;
+    const node=budgetNode;
+    function addPage() {
+        sheet=node('section','','print-page print-roster-page'+(guestCopy?' guest-copy':''));
+        const head=node('header','','roster-page-head');
+        const number=node('div','','roster-page-number');
+        head.append(node('div','Nishi & Manu','roster-signature'),
+            node('h1',guestCopy?'Find Your Table':'Table Guest List'),number);
+        grid=node('div','','print-roster-grid');
+        sheet.append(head,grid);
+        container.appendChild(sheet);
+        pages.push(number);
+    }
+    function makeCard(table,continued=false) {
+        const card=node('article','','print-table-card');
+        const head=node('div','','print-table-card-head');
+        const number=String(table.name).match(/(?:^|\s)(\d{1,3})$/)?.[1]||'';
+        const shape=node('div',number,'print-table-illustration '+(table.shape||'round'));
+        const heading=node('div','');
+        heading.append(node('h2',table.name+(continued?' (continued)':''),'print-table-name'));
+        if(!guestCopy)heading.append(node('div',
+            (table.assignedPeople||0)+' seated · capacity '+table.capacity,'print-table-meta'));
+        head.append(shape,heading);
+        const list=node('ul','','print-table-guest-list');
+        card.append(head,list);
+        return {card,list};
+    }
+    function place(card) {
+        grid.append(card);
+        if(grid.children.length>1 && sheet.getBoundingClientRect().height>limit) {
+            card.remove();
+            addPage();
+            grid.append(card);
+        }
+    }
+    container.classList.toggle('measuring-roster',true);
+    try {
+        addPage();
+        for(const {table,entries} of roster) {
+            if(guestCopy && !entries.length)continue;
+            const {card,list}=makeCard(table);
+            if(!entries.length)card.append(node('div','No guests assigned.','print-table-empty'));
+            for(const entry of entries) {
+                const item=node('li','','print-table-guest');
+                item.append(node('span',entry.name));
+                if(!guestCopy && entry.note)
+                    item.append(node('span',' ('+entry.note+')','print-table-guest-note'));
+                list.append(item);
             }
-        );
+            place(card);
+            if(sheet.getBoundingClientRect().height<=limit)continue;
 
-
-    const footer =
-        document.createElement(
-            "div"
-        );
-
-    footer.className =
-        "print-roster-footer";
-
-    footer.textContent =
-        guestCopy ? "" : "Generated from the current seating plan";
-
-
-    page.append(
-        kicker,
-        title,
-        subtitle,
-        grid,
-        footer
-    );
-
-
-    container.appendChild(
-        page
-    );
-
+            // An unusually large table can span multiple cards. Split it
+            // at guest boundaries and repeat the heading on every part.
+            const items=Array.from(list.children);
+            list.textContent='';
+            let part=list;
+            for(const item of items) {
+                part.append(item);
+                if(part.children.length>1 && sheet.getBoundingClientRect().height>limit) {
+                    item.remove();
+                    const next=makeCard(table,true);
+                    part=next.list;
+                    part.append(item);
+                    place(next.card);
+                }
+            }
+        }
+        pages.forEach((number,i)=>number.textContent='Page '+(i+1)+' of '+pages.length);
+    } finally {
+        container.classList.toggle('measuring-roster',false);
+    }
 }
-
-
 
 function printSeatingPlan(guestCopy=false) {
     return withSeatingRoster(async (roster,session)=>{
