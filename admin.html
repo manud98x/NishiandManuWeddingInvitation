@@ -2607,6 +2607,29 @@ code {
     .invitation-category-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .invitation-category-options label { font-size: 16px; padding: 7px; gap: 5px; }
 }
+#tab-budget .statement-tools {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr 1fr 1.3fr;
+    align-items: end;
+    gap: 10px;
+    margin-top: 18px;
+}
+#tab-budget .statement-tools .field { margin: 0; min-width: 0; }
+#tab-budget .statement-tools :is(button,select) { min-height: 46px; margin: 0; padding: 9px; }
+#tab-budget #statementHint { line-height: 1.5; margin: 10px 0 0; }
+@media (max-width: 850px) {
+    #tab-budget .statement-tools { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #tab-budget .statement-tools .field, #budgetRefresh { grid-column: 1/-1; }
+    #tab-budget .statement-tools button { height: 100%; }
+}
+#statementPrintRoot { display: none; }
+@media print {
+    body.printing-budget > #seatingPrintRoot { display: none !important; }
+    body.printing-budget > #statementPrintRoot { display: block !important; }
+    #statementPrintRoot svg { display: block; width: 100%; height: auto; max-height: 296mm; }
+    #statementPrintRoot svg + svg { break-before: page; page-break-before: always; }
+}
+
 </style>
 </head>
 
@@ -3552,7 +3575,21 @@ code {
                 <div id="budgetStatus" class="status hidden" role="status"></div>
                 <div class="budget-grid" id="budgetTotals"></div>
                 <p id="budgetGuestNote" class="budget-warning" aria-live="polite"></p>
-                <div class="button-row"><button class="button secondary" id="budgetRefresh" type="button">Refresh Budget &amp; RSVPs</button></div>
+                <div class="statement-tools">
+                    <div class="field">
+                        <label for="statementSide">Budget statement</label>
+                        <select id="statementSide">
+                            <option value="both">Both families</option>
+                            <option value="manu">Manu &amp; family</option>
+                            <option value="nishi">Nishi &amp; family</option>
+                        </select>
+                    </div>
+                    <button type="button" class="button" id="printBudget" disabled>Print statement</button>
+                    <button type="button" class="button secondary" id="pdfBudget" disabled>Download PDF</button>
+                    <button type="button" class="button secondary" id="budgetRefresh">Refresh Budget &amp; RSVPs</button>
+                </div>
+                <p class="budget-muted" id="statementHint">Each family starts on a new page. Statements use the saved entries and guest counts shown above.</p>
+                <div id="statementError" class="status hidden" role="alert"></div>
             </section>
             <section class="panel">
                 <h2 class="panel-title" id="budgetFormTitle">Add Expense</h2>
@@ -3610,12 +3647,14 @@ code {
 
 </div>
 
+<div id="statementPrintRoot" aria-hidden="true"></div>
 <div id="seatingPrintRoot" class="seating-print-root" aria-hidden="true"></div>
 
 <script>
 
 
 /* Budget storage is isolated from invitation, RSVP and seating registries. */
+let budgetGuestsReady = false;
 let budgetPayments = [], paymentEditing = null;
 let budgetExpenses = [], budgetEditing = null, budgetLoaded = false, budgetBusy = false, budgetSession = 0;
 const BUDGET_API = '/.netlify/functions/admin-budget';
@@ -3677,7 +3716,212 @@ function renderPayments(){
     }
     const total=document.createElement('tr');total.className='budget-total-row';const label=budgetTableCell(total,'Total paid');label.colSpan=3;const paid=paymentTotals();budgetTableMoney(total,paid.manu+paid.nishi);budgetTableCell(total,'').colSpan=2;body.append(total);
 }
+// Budget statements use the same integer-cent allocations as the dashboard.
+function budgetStatementData(choice) {
+    const counts = budgetGuestCounts();
+    const expenses = budgetExpenses.map(expense => ({
+        name: expense.name, rate: Math.round(expense.amount * 100),
+        guest: expense.type === 'guest', allocation: budgetAllocation(expense, counts),
+        paid: paymentTotals(expense.id)
+    }));
+    const paid = paymentTotals();
+    const unassigned = expenses.reduce((sum,e) => sum + e.allocation.unassigned, 0);
+    const names = new Map(budgetExpenses.map(e => [e.id,e.name]));
+    const families = ['manu','nishi'].filter(side => choice === 'both' || choice === side);
+    return families.map(side => {
+        const due = expenses.reduce((sum,e) => sum + e.allocation[side], 0);
+        const payments = budgetPayments.filter(p => p.side === side)
+            .sort((a,b) => a.date.localeCompare(b.date) || String(a.createdAt).localeCompare(String(b.createdAt)))
+            .map(p => ({date:p.date, name:names.get(p.expenseId) || 'Expense unavailable',
+                note:p.note || '', amount:Math.round(p.amount * 100)}));
+        return {
+            family: side === 'manu' ? 'Manu & family' : 'Nishi & family',
+            guests: counts[side], unassigned, unassignedGuests: counts.unassigned,
+            due, paid: paid[side], balance: due - paid[side], payments,
+            items: expenses.map(e => ({
+                name:e.name, rate:e.rate, guest:e.guest,
+                due:e.allocation[side], paid:e.paid[side], balance:e.allocation[side]-e.paid[side]
+            }))
+        };
+    });
+}
+
+function drawBudgetStatements(statements, generatedAt, drawing) {
+    const {newPage, eachPage, write, wrap, line, fill, left, right} = drawing;
+    const navy='172b43', teal='076958', copper='984516', gold='906b26', dim='485e73';
+    const span=right-left, end=779;
+    const date=generatedAt.toLocaleDateString('en-AU',{day:'numeric',month:'long',year:'numeric'});
+    const amount=cents=>budgetMoney(cents).slice(4);
+    const balanceText=cents=>amount(Math.abs(cents))+(cents<0?' CR':'');
+    const label=(s,x,y,size=10,c=navy,align='left',limit=span)=>write(s,x,y,size,'label',c,align,limit);
+    const number=(s,x,y,c=navy,limit=93)=>label(s,x,y,10.3,c,'right',limit);
+    const footers=[];
+    for (const s of statements) {
+        const start=footers.length;
+        let y=0;
+        function begin() {
+            const first=footers.length===start;
+            newPage();
+            footers.push({family:s.family, index:footers.length-start+1});
+            fill(left,32,span,2,navy);
+            write('Nishi & Manu',left,first?63:57,first?25:19,'script',gold);
+            label(first?'WEDDING BUDGET':s.family+'  /  Budget statement',right,first?54:56,10,navy,'right');
+            if (!first) {y=71; return;}
+            label(date,right,70,10,dim,'right');
+            label('Budget statement',left,99,23);
+            label('All amounts in LKR',right,98,10,dim,'right');
+            write(s.family,left,125,17,'body',navy);
+            label(s.guests+' estimated guest'+(s.guests===1?'':'s'),right,124,11,dim,'right');
+            const credit=s.balance<0, settled=s.balance===0;
+            const cells=[
+                ['Allocated cost',s.due,navy,'eef3f8'],
+                ['Payments made',s.paid,teal,'e6f4ef'],
+                [credit?'Credit balance':settled?'Settled':'Balance due',Math.abs(s.balance),
+                    credit||settled?teal:copper,credit||settled?'e6f4ef':'fff1df']
+            ];
+            const w=(span-10)/3;
+            cells.forEach(([title,value,c,bg],i)=>{
+                const x=left+(w+5)*i;
+                fill(x,141,w,59,bg);
+                fill(x,141,w,1.7,c);
+                label(title,x+10,161,10,c);
+                label(amount(value),x+10,187,17,c,'left',w-18);
+            });
+            y=214;
+        }
+        function head(title,cols,continued=false) {
+            label(title+(continued?' (continued)':''),left,y+15,13);
+            y+=24;
+            fill(left,y,span,21,'e9eff6');
+            for(const [name,x,align] of cols)label(name,x,y+14,9,dim,align);
+            y+=21;
+        }
+        function table(title,cols,rows,total,reserve) {
+            const totalHeight=26;
+            rows.forEach((row,i)=>{
+                const need=row.h+(i===rows.length-1?totalHeight+11+reserve:0);
+                if(y+need+(i===0?45:0)>end) {
+                    begin();
+                    if(i>0) head(title,cols,true);
+                }
+                if(i===0)head(title,cols);
+                if(i%2)fill(left,y,span,row.h,'f8fafc');
+                row.draw(y);
+                y+=row.h;line(y,left,right,'dce4ed');
+            });
+            fill(left,y,span,totalHeight,'eef3f8');
+            total(y+17);
+            y+=totalHeight+11;
+        }
+        begin();
+        const expenseRows=s.items.map(e=>{
+            const lines=wrap(e.name,195,11.8);
+            const basis=e.guest?s.guests+(s.guests===1?' guest x ':' guests x ')+amount(e.rate):'50% of '+amount(e.rate);
+            return {h:24+lines.length*13,draw(top) {
+                lines.forEach((v,i)=>write(v,left+7,top+15+13*i,11.8,'body',navy,'left',195));
+                label(basis,left+7,top+15+13*lines.length,9,dim,'left',195);
+                number(amount(e.due),341,top+18);
+                number(amount(e.paid),440,top+18,teal);
+                number(balanceText(e.balance),right-7,top+18,e.balance<0?teal:navy,106);
+            }};
+        });
+        table('Expense breakdown',[['Expense / calculation',left+7],['Share',341,'right'],['Paid',440,'right'],['Balance',right-7,'right']],
+            expenseRows,base=>{
+                label('Total',left+7,base,10.5);
+                number(amount(s.due),341,base);
+                number(amount(s.paid),440,base,teal);
+                number(balanceText(s.balance),right-7,base,s.balance<=0?teal:copper,106);
+            },s.payments.length?0:36+66);
+        if(s.payments.length) {
+            const payments=s.payments.map(p=>{
+                const name=wrap(p.name,175,11.2);
+                const note=wrap(p.note || '—',155,10.5);
+                return {h:11+12*Math.max(name.length,note.length),draw(top) {
+                    label(p.date,left+7,top+16,9.7,dim,'left',67);
+                    name.forEach((v,i)=>write(v,116,top+16+12*i,11.2,'body',navy,'left',175));
+                    note.forEach((v,i)=>write(v,300,top+16+12*i,10.5,'body',dim,'left',155));
+                    number(amount(p.amount),right-7,top+16,teal,90);
+                }};
+            });
+            table('Payment history',[['Date',left+7],['Expense',116],['Reference',300],['Amount',right-7,'right']],
+                payments,base=>{
+                    label('Total paid by '+s.family,left+7,base);
+                    number(amount(s.paid),right-7,base,teal,90);
+                },66);
+        } else {
+            if(y+36>end)begin();
+            label('No payments recorded for this family.',left,y+16,10.5,dim);
+            y+=32;
+        }
+        if(y+66>end)begin();
+        line(y+3,left,right,'99abbc');
+        label(s.balance<0?'Credit to reconcile':s.balance>0?'Remaining payment':'Settled',left,y+26,13);
+        label('LKR '+amount(Math.abs(s.balance)),right,y+26,15,s.balance<=0?teal:copper,'right',300);
+        label(s.balance<0?'Payments exceed this family’s share. Agree how to apply or return the credit.':
+            'The balance is this family’s share less its recorded payments.',left,y+44,9.5,dim);
+        if(s.unassignedGuests) {
+            const msg=s.unassignedGuests+' unassigned guest'+(s.unassignedGuests===1?'':'s')+
+                ' · '+budgetMoney(s.unassigned)+' excluded from both shares.';
+            label(msg,left,y+61,9.5,copper);
+        }
+        const stop=footers.length;
+        for(let i=start;i<stop;i++)footers[i].count=stop-start;
+    }
+    eachPage(i=>{
+        const f=footers[i];
+        line(787,left,right,'b9c5ce');
+        label('Guest charges include estimates for pending RSVPs. CR means credit.',left,804,8.6,dim,'left',339);
+        label(f.family+'   /   '+f.index+' of '+f.count,right,804,9,navy,'right',170);
+    });
+}
+
+function clearBudgetPrint() {
+    document.body.classList.remove('printing-budget');
+    budgetEl('statementPrintRoot').replaceChildren();
+    budgetEl('statementPageSize')?.remove();
+}
+window.addEventListener('afterprint',clearBudgetPrint);
+
+function outputBudgetStatement(print) {
+    if(!getSecret() || budgetBusy || !budgetLoaded || !budgetGuestsReady || !budgetExpenses.length)return;
+    const error=budgetEl('statementError');
+    hideStatus(error);
+    try {
+        clearBudgetPrint();
+        const choice=budgetEl('statementSide').value;
+        const statements=budgetStatementData(choice), now=new Date();
+        const root=print?budgetEl('statementPrintRoot'):null;
+        const blob=weddingDocument('Wedding Budget',drawing=>drawBudgetStatements(statements,now,drawing),root);
+        if(print) {
+            // Override the seating plan's landscape setting only for this print job.
+            const style=budgetNode('style','@media print { @page { size: A4 portrait; margin: 0; } }');
+            style.id='statementPageSize';
+            document.head.append(style);
+            document.body.classList.add('printing-budget');
+            window.print();
+        } else {
+            const url=URL.createObjectURL(blob), link=document.createElement('a');
+            link.href=url;
+            link.download='wedding-budget-'+(choice==='both'?'both-families':choice)+'.pdf';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),60000);
+        }
+    } catch(e) {
+        clearBudgetPrint();
+        showStatus(error,'Could not prepare the statement. Refresh the budget and try again.','error');
+        console.error(e);
+    }
+}
+
 function renderBudget() {
+    const canPrint=budgetLoaded && !budgetBusy && budgetGuestsReady && budgetExpenses.length>0;
+    budgetEl('printBudget').disabled=budgetEl('pdfBudget').disabled=!canPrint;
+    budgetEl('statementHint').textContent=budgetBusy ? 'Updating budget…' :
+        !budgetLoaded || !budgetGuestsReady ? 'Refresh the budget and RSVPs to prepare statements.' :
+        !budgetExpenses.length ? 'Add an expense to prepare statements.' :
+        'Each family starts on a new page. Statements use the saved entries and guest counts shown above.';
     const root=budgetEl('budgetTotals'), list=budgetEl('budgetExpenses');
     if(!root || !list) return;
     root.replaceChildren(); list.replaceChildren(); renderPayments();
@@ -3754,7 +3998,8 @@ async function refreshBudget(){
         budgetExpenses=data.expenses;budgetPayments=data.payments||[];budgetLoaded=true;hideStatus(budgetEl('budgetStatus'));
         const guestResults=await Promise.allSettled([loadInvitations(),loadRsvps()]);
         if(session!==budgetSession)return;
-        if(guestResults.some(result=>result.status==='rejected'))showStatus(budgetEl('budgetStatus'),'Expenses loaded, but guest counts could not refresh. Totals may be out of date.','error');
+        budgetGuestsReady=guestResults.every(result=>result.status==='fulfilled');
+        if(!budgetGuestsReady)showStatus(budgetEl('budgetStatus'),'Expenses loaded, but guest counts could not refresh. Totals may be out of date.','error');
     } catch(error){if(session!==budgetSession)return;budgetLoaded=false;showStatus(budgetEl('budgetStatus'),error.message,'error');}
     finally {if(session===budgetSession)budgetSetBusy(false);}
 }
@@ -8202,6 +8447,7 @@ function buildPrintableTableRoster(
 
 
 async function printSeatingPlan() {
+    clearBudgetPrint();
 
     const root =
         document.getElementById(
@@ -11077,114 +11323,19 @@ function invitationCsvText(value) {
 
 // The PDF is assembled locally. Text and table lines remain sharp at print size.
 function invitationReportPDF(view, generatedAt = new Date()) {
-    const fonts = guestPdfFonts();
-    const objects = [null, null, null]; // 1 = catalog, 2 = page tree
-    const add = value => objects.push(value) - 1;
-    const stream = (data, attributes = "") =>
-        add(`<< ${attributes} /Length ${data.length} >>\nstream\n${data}\nendstream`);
-    const hex = value => value.toString(16).padStart(4, "0");
-    const fmt = value => Number(value.toFixed(3));
-    const color = value => value.match(/../g).map(c => fmt(parseInt(c,16)/255)).join(" ");
-    const pageWidth = 595.28, pageHeight = 841.89, left = 36, right = pageWidth-left;
-    const mid = pageWidth/2, bottom = 780;
-    const ink = "3b302a", gold = "8d6923", pale = "f6eedc", muted = "705f50", rule = "dfd2b6";
-    const pages = [];
-    let page, y;
-    const emit = str => page.ops.push(str);
-    const fill = (x,top,w,h,c) => emit(`${color(c)} rg ${fmt(x)} ${fmt(pageHeight-top-h)} ${fmt(w)} ${fmt(h)} re f`);
-    const line = (top,x=left,end=right,c=rule) => fill(x, top, end-x, 0.55, c);
-    const clean = text => String(text ?? "").normalize("NFC").replace(/\s+/gu," ").trim();
-    const used = {};
-    for (const key of Object.keys(fonts)) used[key] = new Map();
-    const supports = (s,f) => Array.from(s).every(ch => f.glyphs[ch.codePointAt(0)] != null);
-    // Let the browser shape scripts absent from the embedded Latin fonts.
-    let canvas, ctx;
-    function canvasContext(size) {
-        if (!canvas) {
-            canvas = document.createElement("canvas");
-            ctx = canvas.getContext("2d");
-        }
-        ctx.font = `${size*4}px Georgia, serif`;
-        return ctx;
-    }
-    function width(text, size, face="body") {
-        const f = fonts[face];
-        if (!supports(text,f)) return canvasContext(size).measureText(text).width/4;
-        let units=0;
-        for (const ch of text) units += f.widths[f.glyphs[ch.codePointAt(0)]];
-        return units*size/1000;
-    }
-    function shapedText(text,x,baseline,w,size,c) {
-        const pad = size*0.45;
-        canvas.width = Math.ceil(4*(w+pad*2));
-        canvas.height = Math.ceil(4*size*2);
-        const context = canvasContext(size);
-        context.fillStyle = "#fff";
-        context.fillRect(0,0,canvas.width,canvas.height);
-        context.fillStyle = "#000";
-        context.fillText(text,pad*4,5*size);
-        // Mask ink only, keeping the ivory or striped row behind it.
-        const pixels = context.getImageData(0,0,canvas.width,canvas.height).data;
-        const stride = Math.ceil(canvas.width/8);
-        const mask = new Uint8Array(stride*canvas.height);
-        for(let j=0;j<canvas.height;j++) for(let i=0;i<canvas.width;i++)
-            if (pixels[4*(j*canvas.width+i)] < 154) mask[j*stride+(i>>3)] |= 128>>(i&7);
-        let data="";
-        for(let k=0;k<mask.length;k+=8192) data+=String.fromCharCode(...mask.subarray(k,k+8192));
-        const id=stream(data,`/Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ImageMask true /BitsPerComponent 1 /Decode [1 0]`);
-        page.images.push(`/I${id} ${id} 0 R`);
-        const unicode=text.split("").map(ch=>hex(ch.charCodeAt(0))).join("");
-        emit(`/Span << /ActualText <FEFF${unicode}> >> BDC q ${color(c)} rg ${canvas.width/4} 0 0 ${canvas.height/4} ${fmt(x-pad)} ${fmt(pageHeight-baseline+1.25*size-canvas.height/4)} cm /I${id} Do Q EMC`);
-    }
-    function write(value,x,baseline,size=11,face="body",c=ink,align="left",limit=Infinity) {
-        const text=clean(value);
-        if (!text) return;
-        let w=width(text,size,face);
-        if(w>limit){size*=limit/w;w=limit;}
-        if(align==="center") x-=w/2;
-        if(align==="right") x-=w;
-        const f=fonts[face];
-        if(!supports(text,f)) return shapedText(text,x,baseline,w,size,c);
-        let data="";
-        for(const ch of text){
-            const code=ch.codePointAt(0), glyph=f.glyphs[code];
-            used[face].set(glyph,code);
-            data+=hex(glyph);
-        }
-        emit(`BT /${face} ${fmt(size)} Tf ${color(c)} rg 1 0 0 1 ${fmt(x)} ${fmt(pageHeight-baseline)} Tm <${data}> Tj ET`);
-    }
-    function wrap(value,max,size) {
-        const text=clean(value);
-        const out=[];
-        let current="";
-        for (const word of text.split(" ")) {
-            const next = current ? current+" "+word : word;
-            if (width(next,size)<=max) {current=next;continue;}
-            if(current) out.push(current);
-            current=word;
-            if(width(current,size)>max){
-                current="";
-                const parts = typeof Intl.Segmenter==="function"
-                    ? Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(word),s=>s.segment)
-                    : Array.from(word);
-                for(const ch of parts){
-                    if(current && width(current+ch,size)>max){out.push(current); current="";}
-                    current+=ch;
-                }
-            }
-        }
-        if(current||!out.length) out.push(current);
-        return out;
-    }
-
+    return weddingDocument('Wedding Guest List',drawing=>drawGuestReport(view,generatedAt,drawing));
+}
+function drawGuestReport(view, generatedAt, drawing) {
+    const {write,wrap,line,fill,left,right,mid,pageWidth,pageHeight,bottom,ink,gold,pale,muted,newPage,eachPage}=drawing;
+    let y;
     const {rows, categories, totals, status, sort, search} = view;
     const date = generatedAt.toLocaleDateString("en-AU",{day:"numeric",month:"long",year:"numeric"});
     const order = {newest:"Newest first",oldest:"Oldest first",name:"Guest name (A-Z)",date:"Grouped by date",category:"Grouped by category"}[sort];
     const scope = status==="both" ? "Accepted & pending" : status+" only";
     function startPage() {
-        page={ops:[],images:[]}; pages.push(page);
+        const pageCount=newPage();
         fill(0,0,pageWidth,pageHeight,"fffdf9");
-        if (pages.length===1) {
+        if (pageCount===1) {
             line(46, left, mid-107, "b89755");
             line(46, mid+107, right, "b89755");
             write("Nishi & Manu",mid,55,32,"script",gold,"center");
@@ -11274,13 +11425,146 @@ function invitationReportPDF(view, generatedAt = new Date()) {
             y+=h;line(y);offset+=n;
         }
     });
-    pages.forEach((p,i)=>{
-        page=p;
+    eachPage((i,count)=>{
         line(790);
         write("Projected guests include confirmed and estimated counts.",left,805,9,"label",muted);
         write("An accepted RSVP without a guest count uses the invitation estimate.",left,818,8.5,"label",muted);
-        write(`${i+1} / ${pages.length}`,right,810,11,"label",gold,"right");
+        write(`${i+1} / ${count}`,right,810,11,"label",gold,"right");
     });
+
+}
+
+// Both outputs use the same coordinates. SVG keeps browser printing independent
+// of PDF viewer plugins and lets the seating plan retain its own print layout.
+function weddingDocument(title,draw,printRoot=null) {
+    const fonts = guestPdfFonts();
+    const objects = [null, null, null]; // 1 = catalog, 2 = page tree
+    const add = value => objects.push(value) - 1;
+    const stream = (data, attributes = "") =>
+        add(`<< ${attributes} /Length ${data.length} >>\nstream\n${data}\nendstream`);
+    const hex = value => value.toString(16).padStart(4, "0");
+    const fmt = value => Number(value.toFixed(3));
+    const color = value => value.match(/../g).map(c => fmt(parseInt(c,16)/255)).join(" ");
+    const pageWidth = 595.28, pageHeight = 841.89, left = 36, right = pageWidth-left;
+    const mid = pageWidth/2, bottom = 780;
+    const ink = "3b302a", gold = "8d6923", pale = "f6eedc", muted = "705f50", rule = "dfd2b6";
+    const pages = [];
+    let page;
+    function svgElement(name,attributes) {
+        const node=document.createElementNS('http://www.w3.org/2000/svg',name);
+        for(const [key,val] of Object.entries(attributes))node.setAttribute(key,val);
+        return node;
+    }
+    function newPage() {
+        page={ops:[],images:[]};
+        if(printRoot) {
+            page.svg=svgElement('svg',{viewBox:'0 0 '+pageWidth+' '+pageHeight});
+            printRoot.append(page.svg);
+        }
+        return pages.push(page);
+    }
+    const emit = str => page.ops.push(str);
+    const fill = (x,top,w,h,c) => {
+        if(printRoot)return page.svg.append(svgElement('rect',{x,y:top,width:w,height:h,fill:'#'+c}));
+        emit(`${color(c)} rg ${fmt(x)} ${fmt(pageHeight-top-h)} ${fmt(w)} ${fmt(h)} re f`);
+    };
+    const line = (top,x=left,end=right,c=rule) => fill(x, top, end-x, 0.55, c);
+    const clean = text => String(text ?? "").normalize("NFC").replace(/\s+/gu," ").trim();
+    const used = {};
+    for (const key of Object.keys(fonts)) used[key] = new Map();
+    const supports = (s,f) => Array.from(s).every(ch => f.glyphs[ch.codePointAt(0)] != null);
+    // Let the browser shape scripts absent from the embedded Latin fonts.
+    let canvas, ctx;
+    function canvasContext(size) {
+        if (!canvas) {
+            canvas = document.createElement("canvas");
+            ctx = canvas.getContext("2d");
+        }
+        ctx.font = `${size*4}px Georgia, serif`;
+        return ctx;
+    }
+    function width(text, size, face="body") {
+        const f = fonts[face];
+        if (!supports(text,f)) return canvasContext(size).measureText(text).width/4;
+        let units=0;
+        for (const ch of text) units += f.widths[f.glyphs[ch.codePointAt(0)]];
+        return units*size/1000;
+    }
+    function shapedText(text,x,baseline,w,size,c) {
+        const pad = size*0.45;
+        canvas.width = Math.ceil(4*(w+pad*2));
+        canvas.height = Math.ceil(4*size*2);
+        const context = canvasContext(size);
+        context.fillStyle = "#fff";
+        context.fillRect(0,0,canvas.width,canvas.height);
+        context.fillStyle = "#000";
+        context.fillText(text,pad*4,5*size);
+        // Mask ink only, keeping the ivory or striped row behind it.
+        const pixels = context.getImageData(0,0,canvas.width,canvas.height).data;
+        const stride = Math.ceil(canvas.width/8);
+        const mask = new Uint8Array(stride*canvas.height);
+        for(let j=0;j<canvas.height;j++) for(let i=0;i<canvas.width;i++)
+            if (pixels[4*(j*canvas.width+i)] < 154) mask[j*stride+(i>>3)] |= 128>>(i&7);
+        let data="";
+        for(let k=0;k<mask.length;k+=8192) data+=String.fromCharCode(...mask.subarray(k,k+8192));
+        const id=stream(data,`/Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ImageMask true /BitsPerComponent 1 /Decode [1 0]`);
+        page.images.push(`/I${id} ${id} 0 R`);
+        const unicode=text.split("").map(ch=>hex(ch.charCodeAt(0))).join("");
+        emit(`/Span << /ActualText <FEFF${unicode}> >> BDC q ${color(c)} rg ${canvas.width/4} 0 0 ${canvas.height/4} ${fmt(x-pad)} ${fmt(pageHeight-baseline+1.25*size-canvas.height/4)} cm /I${id} Do Q EMC`);
+    }
+    function write(value,x,baseline,size=11,face="body",c=ink,align="left",limit=Infinity) {
+        const text=clean(value);
+        if (!text) return;
+        let w=width(text,size,face);
+        if(w>limit){size*=limit/w;w=limit;}
+        if(align==="center") x-=w/2;
+        if(align==="right") x-=w;
+        const f=fonts[face];
+        if(printRoot) {
+            const node=svgElement('text',{x,y:baseline,fill:'#'+c,'font-size':size,
+                'font-family':face==='label'?'Playfair Display, Georgia, serif':'Cormorant Garamond, Georgia, serif',
+                'font-weight':face==='body'?700:400, 'font-style':face==='script'?'italic':'normal',
+                textLength:w,lengthAdjust:'spacingAndGlyphs'});
+            node.textContent=text;
+            page.svg.append(node);
+            return;
+        }
+        if(!supports(text,f)) return shapedText(text,x,baseline,w,size,c);
+        let data="";
+        for(const ch of text){
+            const code=ch.codePointAt(0), glyph=f.glyphs[code];
+            used[face].set(glyph,code);
+            data+=hex(glyph);
+        }
+        emit(`BT /${face} ${fmt(size)} Tf ${color(c)} rg 1 0 0 1 ${fmt(x)} ${fmt(pageHeight-baseline)} Tm <${data}> Tj ET`);
+    }
+    function wrap(value,max,size) {
+        const text=clean(value);
+        const out=[];
+        let current="";
+        for (const word of text.split(" ")) {
+            const next = current ? current+" "+word : word;
+            if (width(next,size)<=max) {current=next;continue;}
+            if(current) out.push(current);
+            current=word;
+            if(width(current,size)>max){
+                current="";
+                const parts = typeof Intl.Segmenter==="function"
+                    ? Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(word),s=>s.segment)
+                    : Array.from(word);
+                for(const ch of parts){
+                    if(current && width(current+ch,size)>max){out.push(current); current="";}
+                    current+=ch;
+                }
+            }
+        }
+        if(current||!out.length) out.push(current);
+        return out;
+    }
+
+    draw({write,wrap,line,fill,left,right,mid,pageWidth,pageHeight,bottom,ink,gold,pale,muted,
+        newPage, eachPage:fn=>pages.forEach((p,i)=>{page=p;fn(i,pages.length);})});
+    if(printRoot)return;
 
     // Compressed TrueType subsets with Unicode maps for selection and search.
     const refs=[];
@@ -11305,7 +11589,7 @@ function invitationReportPDF(view, generatedAt = new Date()) {
     });
     objects[1]="<< /Type /Catalog /Pages 2 0 R >>";
     objects[2]=`<< /Type /Pages /Count ${pages.length} /Kids [${pageIDs.map(id=>id+" 0 R").join(" ")}] >>`;
-    const info=add("<< /Title (Nishi & Manu - Wedding Guest List) >>");
+    const info=add("<< /Title (Nishi & Manu - "+title+") >>");
     let pdf="%PDF-1.7\n%\xe2\xe3\xcf\xd3\n";
     const offsets=["0000000000 65535 f "];
     for(let i=1;i<objects.length;i++){
@@ -11720,6 +12004,10 @@ function logout() {
     document.getElementById("invitationStatusFilter").value = "both";
     document.getElementById("searchGuests").value = "";
     document.getElementById("invitationSort").value = "newest";
+    clearBudgetPrint();
+    budgetGuestsReady=false;
+    budgetEl('statementSide').value='both';
+    hideStatus(budgetEl('statementError'));
     budgetSession++; budgetExpenses=[]; budgetPayments=[]; resetPaymentForm(); hideStatus(budgetEl('paymentStatus')); budgetLoaded=false; budgetBusy=false; resetBudgetForm(); budgetSetBusy(false); hideStatus(budgetEl('budgetStatus')); hideStatus(budgetEl('budgetEntryStatus'));
 
     clearSecret();
@@ -11789,6 +12077,8 @@ resetPaymentForm();
 budgetEl('paymentCancel').addEventListener('click',resetPaymentForm);
 budgetEl('paymentForm').addEventListener('submit',event=>{event.preventDefault();if(!budgetEl('paymentForm').reportValidity())return;saveBudgetChange({action:'savePayment',id:paymentEditing,expenseId:budgetEl('paymentExpense').value,side:budgetEl('paymentSide').value,amount:budgetEl('paymentAmount').valueAsNumber,date:budgetEl('paymentDate').value,note:budgetEl('paymentNote').value});});
 budgetEl('budgetType').addEventListener('change',updateBudgetAmountLabel);
+budgetEl('printBudget').addEventListener('click',()=>outputBudgetStatement(true));
+budgetEl('pdfBudget').addEventListener('click',()=>outputBudgetStatement(false));
 budgetEl('budgetRefresh').addEventListener('click',refreshBudget);
 budgetEl('budgetCancel').addEventListener('click',resetBudgetForm);
 budgetEl('budgetForm').addEventListener('submit',event=>{
