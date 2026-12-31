@@ -239,6 +239,7 @@ function listInvitations(
                     name:
                         invitation.name,
 
+                    groupSize: invitation.groupSize ?? null,
                     invitedBy: INVITED_BY_OPTIONS.includes(invitation.invitedBy) ? invitation.invitedBy : "Unassigned",
 
                     createdAt:
@@ -369,11 +370,42 @@ export default async function (
 
 
 
+        // A blank group size keeps automatic estimates for ordinary invitations.
+        const groupSize = body.groupSize ?? null;
+        if (groupSize !== null && (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 100)) {
+            return jsonResponse({error:"Enter a whole group size between 1 and 100."},400);
+        }
         const invitedBy = body.invitedBy === undefined ? "Unassigned" : body.invitedBy;
         if (!INVITED_BY_OPTIONS.includes(invitedBy)) {
             return jsonResponse({ error: "Invalid Invited By category." }, 400);
         }
 
+        if (body.action === "setGroupSize") {
+            const code = String(body.code || "").trim();
+            const registry = await getRegistry(store);
+            if (!Object.prototype.hasOwnProperty.call(registry.invitations,code))
+                return jsonResponse({error:"Invitation not found."},404);
+            const record = registry.invitations[code];
+            const replies = await getStore(RSVP_STORE_NAME).get(RSVP_REGISTRY_KEY,
+                {type:"json",consistency:"strong"});
+            const reply = replies?.rsvps?.[code];
+            if (groupSize !== null && reply?.attendance === "Yes" &&
+                Number.parseInt(reply.guests,10) > groupSize) {
+                return jsonResponse({error:"This group has already confirmed more people. Update the RSVP first."},409);
+            }
+            // A pending split has a separate named seat for each expected guest.
+            if (!reply && groupSize !== (record.groupSize ?? null)) {
+                const seating = await getStore(SEATING_STORE_NAME).get(SEATING_REGISTRY_KEY,
+                    {type:"json",consistency:"strong"});
+                const assignment = seating?.assignments?.[code];
+                if (assignment?.split && groupSize !== assignment.seats?.length)
+                    return jsonResponse({error:"Unsplit this group in Seating Plan before changing its size."},409);
+            }
+            if (groupSize === null) delete record.groupSize;
+            else record.groupSize = groupSize;
+            await store.setJSON(REGISTRY_KEY,registry);
+            return jsonResponse({invitations:listInvitations(registry)});
+        }
         if (body.action === "setInvitedBy") {
             return jsonResponse({ error: "Invited By is locked for existing invitations." }, 403);
         }
@@ -453,6 +485,7 @@ export default async function (
                     name:
                         restoreName,
                     invitedBy,
+                    ...(groupSize === null ? {} : {groupSize}),
 
                     createdAt:
                         new Date()
@@ -925,6 +958,7 @@ export default async function (
 
                     name,
                     invitedBy,
+                    ...(groupSize === null ? {} : {groupSize}),
 
                     createdAt:
                         new Date()

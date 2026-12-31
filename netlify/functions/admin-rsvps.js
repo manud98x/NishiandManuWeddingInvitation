@@ -126,24 +126,9 @@ function cleanText(
 }
 
 
-function validGuestCount(
-    value
-) {
-
-    return [
-        "1",
-        "2",
-        "3",
-        "4",
-        "5+"
-    ].includes(
-        String(
-            value
-        )
-    );
-
+function validGuestCount(value) {
+    return /^(?:[1-9][0-9]?|100)$/.test(value);
 }
-
 
 async function getInvitationRegistry() {
 
@@ -645,11 +630,9 @@ export default async function (
                 10
             );
 
-        const guests =
-            cleanText(
-                body.guests,
-                10
-            );
+        const rawGuests = body.guests;
+        const guests = rawGuests === "5+" ? "5"
+            : (typeof rawGuests === "string" || typeof rawGuests === "number") ? String(rawGuests).trim() : "";
 
         const message =
             cleanText(
@@ -746,6 +729,10 @@ export default async function (
 
         }
 
+
+        if (attendance === "Yes" && Number(guests) > (invitation.groupSize ?? 100)) {
+            return jsonResponse({error:"Increase the group size in Invitations before confirming more guests."},400);
+        }
 
         const existing =
             rsvpRegistry.rsvps[

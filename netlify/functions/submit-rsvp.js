@@ -199,12 +199,10 @@ export default async function (
 ) {
 
     /*
-        GET:
-        Check whether this invitation
-        already has an RSVP.
+        GET is used by the invitation page to check
+        whether this invitation has already submitted an RSVP.
 
-        Only returns true/false.
-        It does not expose RSVP details.
+        It returns only a boolean so RSVP details are not exposed.
     */
     if (
         request.method ===
@@ -293,6 +291,7 @@ export default async function (
 
         return jsonResponse(
             {
+                groupSize: invitation.groupSize ?? null,
                 submitted:
                     Boolean(
                         existingRsvp
@@ -303,10 +302,6 @@ export default async function (
     }
 
 
-    /*
-        Only POST is allowed
-        after the GET check above.
-    */
     if (
         request.method !==
         "POST"
@@ -358,12 +353,10 @@ export default async function (
         )
             .trim();
 
-    const submittedGuests =
-        String(
-            body.guests ||
-            "1"
-        )
-            .trim();
+    // Older cached forms submit "5+" for a five-person response.
+    const rawGuests = body.guests;
+    const submittedGuests = rawGuests === "5+" ? "5"
+        : (typeof rawGuests === "string" || typeof rawGuests === "number") ? String(rawGuests).trim() : "";
 
     const message =
         cleanText(
@@ -403,39 +396,10 @@ export default async function (
     }
 
 
-    const allowedGuestCounts =
-        new Set(
-            [
-                "1",
-                "2",
-                "3",
-                "4",
-                "5+"
-            ]
-        );
-
-
-    if (
-        attendance === "Yes" &&
-        !allowedGuestCounts.has(
-            submittedGuests
-        )
-    ) {
-
-        return jsonResponse(
-            {
-                error:
-                    "Invalid guest count."
-            },
-            400
-        );
-
+    if (attendance === "Yes" && !/^(?:[1-9][0-9]?|100)$/.test(submittedGuests)) {
+        return jsonResponse({error:"Enter the exact number attending, including yourself."},400);
     }
 
-
-    /*
-        Validate invitation.
-    */
     const invitationStore =
         getStore(
             INVITATION_STORE_NAME
@@ -469,9 +433,6 @@ export default async function (
     }
 
 
-    /*
-        Load RSVP registry.
-    */
     const rsvpStore =
         getStore(
             RSVP_STORE_NAME
@@ -490,14 +451,11 @@ export default async function (
 
 
     /*
-        IMPORTANT:
+        Important:
+        once an RSVP exists, the public invitation link
+        cannot submit another RSVP or overwrite the first one.
 
-        Once this invitation has submitted
-        an RSVP, the public invitation cannot
-        submit again or overwrite it.
-
-        Admin changes can still be made using
-        your admin-rsvps.js function.
+        Admin changes can still be handled separately by admin-rsvps.js.
     */
     if (
         existingRsvp
@@ -517,6 +475,13 @@ export default async function (
     }
 
 
+    // Keep the original five-person allowance unless the host sets a group size.
+    const limit = invitation.groupSize ?? 5;
+    if (attendance === "Yes" && Number(submittedGuests) > limit) {
+        return jsonResponse({error:"This invitation is for up to "+limit+
+            (limit===1?" person.":" people."), limit},400);
+    }
+
     const now =
         new Date()
             .toISOString();
@@ -527,9 +492,6 @@ export default async function (
             : "0";
 
 
-    /*
-        Save first RSVP.
-    */
     rsvpRegistry
         .rsvps[
             invitationCode
@@ -561,10 +523,6 @@ export default async function (
     );
 
 
-    /*
-        If they decline, make sure any old
-        seating assignment is removed.
-    */
     if (
         attendance ===
         "No"

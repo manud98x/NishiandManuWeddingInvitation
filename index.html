@@ -3720,29 +3720,11 @@
                                 Number of Guests
                             </label>
 
-                            <select id="guests" name="guests">
-
-                                <option value="1">
-                                    1
-                                </option>
-
-                                <option value="2">
-                                    2
-                                </option>
-
-                                <option value="3">
-                                    3
-                                </option>
-
-                                <option value="4">
-                                    4
-                                </option>
-
-                                <option value="5+">
-                                    5+
-                                </option>
-
-                            </select>
+                            <input type="number" id="guests" name="guests" value="1" min="1" max="100"
+                                step="1" inputmode="numeric" required aria-describedby="guestCountHint">
+                            <p id="guestCountHint" style="margin:8px 0 0;font-size:16px;line-height:1.4;color:#6e5946">
+                                Include yourself in the total.
+                            </p>
 
                         </div>
 
@@ -4369,6 +4351,23 @@ END:VCALENDAR`
 
 
 
+        function configureGroupRsvp(groupSize) {
+            const field = document.getElementById("guests");
+            const hint = document.getElementById("guestCountHint");
+            const limit = groupSize ?? 5;
+            field.max = String(limit);
+            if (groupSize && limit > 1) {
+                field.value = "";
+                field.placeholder = "1 – "+limit;
+            } else {
+                field.value = "1";
+            }
+            hint.textContent = groupSize
+                ? (limit === 1 ? "This invitation is for one person." :
+                    "Your invitation is for up to "+limit+" people. Include yourself in the total.")
+                : "Include yourself in the total.";
+        }
+
 async function loadExistingRsvpState() {
 
             if (
@@ -4409,6 +4408,7 @@ async function loadExistingRsvpState() {
                     await response.json();
 
 
+                configureGroupRsvp(result.groupSize);
                 if (
                     result.submitted
                 ) {
@@ -5951,6 +5951,14 @@ async function loadExistingRsvpState() {
 
 
         if (rsvpForm) {
+            const attendanceChoice = document.getElementById("attendance");
+            const guestInput = document.getElementById("guests");
+            function syncGuestCount() {
+                guestInput.disabled = attendanceChoice.value === "No";
+                guestInput.closest(".form-group").hidden = guestInput.disabled;
+            }
+            attendanceChoice.addEventListener("change",syncGuestCount);
+            syncGuestCount();
 
             /*
                 Enter should create a new line in the message box.
@@ -6043,6 +6051,7 @@ async function loadExistingRsvpState() {
 
                     const formData =
                         new FormData(rsvpForm);
+                    if (formData.get("attendance") === "No") formData.set("guests","0");
 
 
 
@@ -6101,6 +6110,7 @@ async function loadExistingRsvpState() {
                                 const errorData =
                                     await rsvpResponse.json();
 
+                                if (errorData.limit) configureGroupRsvp(errorData.limit);
                                 errorMessage =
                                     errorData.error ||
                                     errorMessage;
@@ -6409,9 +6419,7 @@ async function loadExistingRsvpState() {
                         button.textContent =
                             "Send RSVP";
 
-                        alert(
-                            "Something went wrong. Please try again."
-                        );
+                        alert(error.message || "Something went wrong. Please try again.");
 
                     }
 

@@ -511,7 +511,7 @@ function seatingGuestMap(
                     : (
                         rsvpStatus ===
                             "pending"
-                            ? inferredInvitationGuestCount(
+                            ? invitation.groupSize ?? inferredInvitationGuestCount(
                                 invitation.name ||
                                 rsvp?.guestName ||
                                 invitationCode

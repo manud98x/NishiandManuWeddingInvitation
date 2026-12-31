@@ -571,7 +571,7 @@ button {
     display: grid;
     grid-template-columns:
         repeat(
-            4,
+            5,
             minmax(
                 0,
                 1fr
@@ -3011,6 +3011,13 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                     <select id="newInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select>
                 </div>
 
+                <div class="field">
+                    <label for="newGroupSize">Group size (optional)</label>
+                    <input id="newGroupSize" type="number" min="1" max="100" step="1" inputmode="numeric"
+                        placeholder="e.g. 12" aria-describedby="newGroupHint">
+                    <p class="invitation-export-note" id="newGroupHint">Enter the total people per link, including the main guest. This size applies to every new line. Leave blank to estimate from the name and allow up to 5 on the RSVP.</p>
+                </div>
+
                 <button
                     class="button"
                     id="generateButton"
@@ -3070,6 +3077,13 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                 <div class="field">
                     <label for="manualInvitedBy">Invited By</label>
                     <select id="manualInvitedBy"><option value="Unassigned">Unassigned</option><option value="Manu">Manu</option><option value="Nishi">Nishi</option><option value="Family Nishi">Family Nishi</option><option value="Family Manu">Family Manu</option></select>
+                </div>
+
+                <div class="field">
+                    <label for="manualGroupSize">Group size (optional)</label>
+                    <input id="manualGroupSize" type="number" min="1" max="100" step="1" inputmode="numeric"
+                        placeholder="e.g. 12" aria-describedby="manualGroupHint">
+                    <p class="invitation-export-note" id="manualGroupHint">Enter the total people per link, including the main guest. Leave blank to estimate from the name and allow up to 5 on the RSVP.</p>
                 </div>
 
                 <button
@@ -3232,14 +3246,9 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                         Number Attending
                     </label>
 
-                    <select id="rsvpManagerGuests">
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">4</option>
-                        <option value="5+">5+</option>
-                    </select>
-
+                    <input type="number" value="1" id="rsvpManagerGuests" min="1" max="100" step="1"
+                        inputmode="numeric" required aria-describedby="managedSizeHint">
+                    <p id="managedSizeHint" class="invitation-export-note"></p>
                 </div>
 
                 <div class="field">
@@ -3491,6 +3500,7 @@ body:has(#rosterEditor[open]) { overflow:hidden; }
                             <p id="seatingPdfSummary" aria-live="polite"></p>
                             <div id="planFilterSlot" hidden></div>
                         </div>
+                        <div id="splitSizeWarning" class="status hidden" role="status"></div>
                         <div id="seatingNameWarning" class="status hidden" role="status"></div>
                         <div id="printNamesResult" class="status hidden" role="status"></div>
                         <div class="seating-publish-banner private" id="seatingPublishBanner">
@@ -5055,6 +5065,33 @@ function normalizeInputNames(
 }
 
 
+async function editGroupSize(invitation) {
+    const raw = prompt("Total invited for "+invitation.name+" (1–100), including the main guest. Clear to return to automatic estimates and a five-person RSVP limit. The link stays the same.",
+        invitation.groupSize ?? "");
+    if (raw===null) return;
+    const value=raw.trim();
+    if (value && !/^(?:[1-9][0-9]?|100)$/.test(value)) {
+        alert("Enter a whole number from 1 to 100.");
+        return;
+    }
+    const groupSize=value ? Number(value) : null;
+    if (groupSize===(invitation.groupSize ?? null)) return;
+    const session=budgetSession;
+    try {
+        const result=await apiRequest(INVITATION_API,{method:"POST",
+            body:JSON.stringify({action:"setGroupSize",code:invitation.code,groupSize})});
+        if(session!==budgetSession) return;
+        invitations=result.invitations;
+        renderInvitations();
+        renderOverview();
+        renderRsvpRows();
+        updateManagedRsvpGuestCountState();
+        await loadSeating();
+    } catch(error) {
+        alert(error.message);
+    }
+}
+
 async function generateInvitations() {
 
     const textarea =
@@ -5098,6 +5135,10 @@ async function generateInvitations() {
     }
 
 
+    const groupInput = document.getElementById("newGroupSize");
+    if (!groupInput.reportValidity()) return;
+    const groupSize = groupInput.value === "" ? null : groupInput.valueAsNumber;
+
     button.disabled =
         true;
 
@@ -5118,6 +5159,7 @@ async function generateInvitations() {
                         JSON.stringify(
                             {
                                 names,
+                                groupSize,
                                 invitedBy: document.getElementById("newInvitedBy").value
                             }
                         )
@@ -5160,7 +5202,8 @@ async function generateInvitations() {
             "";
 
 
-        await loadRsvps();
+        groupInput.value = "";
+        await Promise.all([loadRsvps(), loadSeating()]);
 
     } catch (
         error
@@ -5424,6 +5467,10 @@ async function addManualInvitation() {
     }
 
 
+    const groupInput = document.getElementById("manualGroupSize");
+    if (!groupInput.reportValidity()) return;
+    const groupSize = groupInput.value === "" ? null : groupInput.valueAsNumber;
+
     button.disabled =
         true;
 
@@ -5445,6 +5492,7 @@ async function addManualInvitation() {
                             {
                                 restoreCode,
                                 restoreName,
+                                groupSize,
                                 invitedBy: document.getElementById("manualInvitedBy").value
                             }
                         )
@@ -5475,7 +5523,8 @@ async function addManualInvitation() {
             "";
 
 
-        await loadRsvps();
+        groupInput.value = "";
+        await Promise.all([loadRsvps(), loadSeating()]);
 
     } catch (
         error
@@ -5741,7 +5790,7 @@ function estimatedInvitationPeople(invitation, row) {
         const count = Number.parseInt(row.guestCount, 10);
         if (Number.isFinite(count) && count > 0) return count;
     }
-    return countPeopleInInvitationName(invitation.name);
+    return invitation.groupSize ?? countPeopleInInvitationName(invitation.name);
 }
 
 function totalGuestCount() {
@@ -5970,10 +6019,17 @@ function renderInvitations(view = null) {
             );
 
 
+            const sizeButton = document.createElement("button");
+            sizeButton.type = "button";
+            sizeButton.className = "button secondary";
+            sizeButton.textContent = "Group size";
+            sizeButton.addEventListener("click", () => editGroupSize(invitation));
+
             actions.append(
                 copyButton,
                 shareButton,
                 editButton,
+                sizeButton,
                 deleteButton
             );
 
@@ -5983,7 +6039,10 @@ function renderInvitations(view = null) {
             const badge = document.createElement("span");
             badge.className = row.status === "Accepted" ? "badge yes" : "badge pending";
             badge.textContent = row.status;
-            categoryField.append(badge, `${row.people} ${row.confirmed == null ? "estimated" : "confirmed"} · Invited by ${row.category}`);
+            const countLabel = invitation.groupSize
+                ? (row.confirmed == null ? row.people+" invited" : row.confirmed+" of "+invitation.groupSize+" confirmed")
+                : row.people+(row.confirmed == null ? " estimated" : " confirmed");
+            categoryField.append(badge, countLabel+" · Invited by "+row.category);
             card.append(name, link, categoryField, actions);
 
 
@@ -6154,8 +6213,8 @@ function clearManagedRsvpForm() {
     guests.value =
         "1";
 
-    guests.disabled =
-        false;
+    guests.disabled = false;
+    updateManagedRsvpGuestCountState();
 
     message.value =
         "";
@@ -6196,9 +6255,13 @@ function updateManagedRsvpGuestCountState() {
     }
 
 
-    guests.disabled =
-        attendance.value ===
-        "No";
+    const code = document.getElementById("rsvpManagerGuest").value;
+    const invitation = invitations.find(item=>item.code === code);
+    guests.disabled = attendance.value === "No";
+    guests.max = String(invitation?.groupSize ?? 100);
+    document.getElementById("managedSizeHint").textContent = guests.disabled ? "" :
+        invitation?.groupSize ? "Invited group size: "+invitation.groupSize :
+        "Enter the exact number attending, including the main guest.";
 
 }
 
@@ -6225,28 +6288,8 @@ function loadRsvpIntoManager(
             : "Yes";
 
 
-    document
-        .getElementById(
-            "rsvpManagerGuests"
-        )
-        .value =
-        row.status === "Yes" &&
-        [
-            "1",
-            "2",
-            "3",
-            "4",
-            "5+"
-        ].includes(
-            String(
-                row.guestCount
-            )
-        )
-            ? String(
-                row.guestCount
-            )
-            : "1";
-
+    document.getElementById("rsvpManagerGuests").value = row.status === "Yes"
+        ? String(Number.parseInt(row.guestCount,10) || 1) : "1";
 
     document
         .getElementById(
@@ -6350,6 +6393,9 @@ async function saveManagedRsvp() {
 
     }
 
+
+    updateManagedRsvpGuestCountState();
+    if (attendance.value === "Yes" && !guests.reportValidity()) return;
 
     button.disabled =
         true;
@@ -9732,6 +9778,14 @@ function adjustTableLayout(
 }
 
 function renderTables() {
+    // A partial group RSVP does not identify which named seats are still needed.
+    const review = attendingGuests.filter(g => g.splitSeating && g.rsvpStatus !== 'declined'
+        && splitSeatsForGuest(g).length !== Number(g.guestCount));
+    const warning = rosterEl('splitSizeWarning');
+    if (review.length) {
+        const details = review.map(g => g.guestName+' ('+g.guestCount+' expected, '+splitSeatsForGuest(g).length+' split seats)');
+        showStatus(warning, 'Review split seating for '+details.join(', ')+'. Unsplit and reassign the attending guests before using the seating list.', 'error');
+    } else hideStatus(warning);
     renderPlanTableOverview();
     renderTableList();
 }
@@ -12119,8 +12173,11 @@ function downloadTablesCsv() {
 function logout() {
     seatingNamesVersion++;
     seatingNames=new Map();
+    document.getElementById("newGroupSize").value="";
+    document.getElementById("manualGroupSize").value="";
     resetSeatingFilters();
     rosterEl('planGuestSearch').value='';
+    hideStatus(rosterEl('splitSizeWarning'));
     rosterEl('planTableRows').replaceChildren();
     rosterEl('planTableTotals').textContent='';
     rosterEl('planFilterSlot').hidden=true;
@@ -12607,6 +12664,8 @@ document
         clearManagedRsvpForm
     );
 
+
+document.getElementById("rsvpManagerGuest").addEventListener("change",updateManagedRsvpGuestCountState);
 
 document
     .getElementById(
